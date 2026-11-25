@@ -1,23 +1,149 @@
-Start coding with Codespaces
-Add a README file and start coding in a secure, configurable, and dedicated development environment.
-Add collaborators to this repository
-Search for people using their GitHub username or email address.
-Quick setup — if you’ve done this kind of thing before
 
-HTTPS
 
-SSH
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="SPORT ANALYST AI - Plataforma independente de análise desportiva">
+<title>SPORT ANALYST AI</title>
 
-Get started by creating a new file or uploading an existing file. We recommend every repository include a README, LICENSE, and .gitignore.
-…or create a new repository on the command line
-echo "# sport-analyst-ai" >> README.md
-git init
-git add README.md
-git commit -m "first commit"
-git branch -M main
-git remote add origin https://github.com/ozetaok01-hash/sport-analyst-ai.git
-git push -u origin main
-…or push an existing repository from the command line
-git remote add origin https://github.com/ozetaok01-hash/sport-analyst-ai.git
-git branch -M main
-git push -u origin main
+<style>
+:root {
+  --bg: #101827;
+  --panel: #1c293b;
+  --border: #344155;
+  --green: #55d6a0;
+  --text: #ffffff;
+  --muted: #aab6c8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+header {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+h1 {
+  margin: 0;
+  font-size: 27px;
+  color: var(--green);
+  letter-spacing: 1px;
+}
+.subtitle {
+  color: var(--muted);
+  font-size: 13px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  margin-top: 18px;
+}
+h2 { font-size: 17px; margin-top: 0; }
+p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.status { color: #ffc76b; font-weight: bold; }
+button {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 10px;
+  background: var(--green);
+  color: #102018;
+  font-weight: bold;
+  font-size: 15px;
+  margin-top: 10px;
+}
+button:active { opacity: .8; }
+input, select {
+  width: 100%;
+  padding: 13px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: white;
+  margin-top: 8px;
+}
+footer {
+  margin-top: 30px;
+  color: #8492a6;
+  font-size: 12px;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>SPORT ANALYST AI</h1>
+  <p class="subtitle">Inteligência desportiva independente</p>
+</header>
+
+<section class="card">
+  <h2>Estado da plataforma</h2>
+  <p class="status">● Interface instalada</p>
+  <p>Plataforma em fase de desenvolvimento. A ligação às fontes de dados e ao motor de análise será configurada posteriormente.</p>
+</section>
+
+<section class="card">
+  <h2>Centro de análise</h2>
+  <p>Seleciona uma modalidade para preparar a análise.</p>
+
+  <select id="sport">
+    <option value="Futebol">Futebol</option>
+    <option value="Basquetebol">Basquetebol</option>
+    <option value="Hóquei">Hóquei</option>
+    <option value="Ténis">Ténis</option>
+    <option value="Andebol">Andebol</option>
+    <option value="Voleibol">Voleibol</option>
+    <option value="Outras">Outras modalidades</option>
+  </select>
+
+  <button onclick="prepareAnalysis()">PREPARAR ANÁLISE</button>
+  <p id="result"></p>
+</section>
+
+<section class="card">
+  <h2>Previsões desportivas</h2>
+  <p>As previsões serão apresentadas após a integração dos dados estatísticos e do motor de análise.</p>
+  <p>Mercados previstos: vencedor, empate, golos, resultados corretos e probabilidades.</p>
+</section>
+
+<section class="card">
+  <h2>Notícias e informações importantes</h2>
+  <p>Esta secção será ligada a fontes de notícias desportivas, para acompanhar lesões, suspensões, mudanças de treinador, convocatórias e outras informações relevantes.</p>
+</section>
+
+<section class="card">
+  <h2>Histórico e desempenho</h2>
+  <p>Futuramente serão apresentados os resultados das previsões, taxa de acerto e calibração das probabilidades.</p>
+</section>
+
+<footer>
+  SPORT ANALYST AI · Versão inicial
+  <p>As previsões não garantem resultados desportivos.</p>
+</footer>
+
+<script>
+function prepareAnalysis() {
+  const sport = document.getElementById("sport").value;
+  document.getElementById("result").textContent =
+    "Modalidade selecionada: " + sport +
+    ". O motor de análise ainda precisa de ser ligado.";
+}
+</script>
+
+</body>
+</html>
