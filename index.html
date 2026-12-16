@@ -463,9 +463,23 @@ async function loadData(){
    return {...m,leagueLabel:leagueLabel(m),fairProbabilities:f?f.fair_probabilities:null};
  });
  const existing=new Set(allMatches.map(m=>`${norm(m.home)}|${norm(m.away)}|${String(m.kickoffAt||"").slice(0,10)}`));
+ // As duas fontes escrevem os mesmos jogos com nomes diferentes (ex.: "Red Star" vs
+ // "FK Crvena Zvezda", "Sint-Truidense" vs "St. Truiden"). Sem esta fusão o mesmo jogo
+ // entrava duas vezes e podia aparecer em múltiplas diferentes.
+ const stopTokens=new Set(["fc","sc","cf","ac","fk","sk","club","de","the","saudi","aif","town","city","united"]);
+ const teamTokens=name=>new Set(norm(name).split(" ").filter(t=>t.length>=4&&!stopTokens.has(t)));
+ const sameTeam=(a,b)=>{const ta=teamTokens(a),tb=teamTokens(b);return [...ta].some(t=>tb.has(t))};
  fairList.forEach(p=>{
    const key=`${norm(p.home)}|${norm(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`;
    if(existing.has(key)||!p.fair_odds)return;
+   const dup=allMatches.find(m=>String(m.kickoffAt||"").slice(0,13)===String(p.kickoff_utc||"").slice(0,13)
+     &&m.leagueLabel===canonicalLeague(p.league)
+     &&(sameTeam(m.home,p.home)||sameTeam(m.away,p.away)));
+   if(dup){
+     if(!(dup.oddsHome&&dup.oddsDraw&&dup.oddsAway)){dup.oddsHome=p.fair_odds.home;dup.oddsDraw=p.fair_odds.draw;dup.oddsAway=p.fair_odds.away;dup.oddsProvider="TipsAudit · odd justa";dup.fairOnly=true}
+     if(!dup.fairProbabilities)dup.fairProbabilities=p.fair_probabilities;
+     return;
+   }
    allMatches.push({id:"tipsaudit-"+p.id,home:p.home,away:p.away,league:p.league,leagueCode:leagueCodeByName[p.league]||"",leagueLabel:canonicalLeague(p.league),
      kickoffAt:p.kickoff_utc,status:"PRE",sport:"football",venue:"",oddsHome:p.fair_odds.home,oddsDraw:p.fair_odds.draw,
      oddsAway:p.fair_odds.away,oddsProvider:"TipsAudit · odd justa",fairOnly:true,fairProbabilities:p.fair_probabilities});
@@ -573,8 +587,14 @@ async function buildMultiples(){
      return mode!=="onlyCorrect"&&mode!=="onlyDraws"&&(s.real||includeEstimated)&&s.prob>=.30&&s.prob<=.90&&s.odd>=1.12&&s.odd<=4.5;
    })
    .sort((a,b)=>b.score-a.score);
- // no máximo 3 seleções por jogo no pool
- const perMatch={};pool=pool.filter(s=>{perMatch[s.matchId]=(perMatch[s.matchId]||0)+1;return perMatch[s.matchId]<=4}).slice(0,220);
+ // Pool diverso por jogo: as seleções mais prováveis têm odds baixas e, sozinhas,
+ // nunca chegam à odd mínima da múltipla (era por isso que amanhã dava zero múltiplas).
+ // Guardamos também seleções de odd mais alta de cada jogo para haver combinações possíveis.
+ const byMatch={};pool.forEach(s=>{(byMatch[s.matchId] ||= []).push(s)});
+ pool=Object.values(byMatch).flatMap(list=>{
+   const keep=new Set([...list.slice(0,3),...list.filter(s=>s.odd>=1.7).slice(0,3),...list.filter(s=>s.market==="Resultado correto").slice(0,1)]);
+   return [...keep];
+ });
  const targets=mode==="onlyDraws"?[
    {name:"1 · Empates dupla",min:8,max:18,legs:[2,2]},
    {name:"2 · Empates tripla",min:25,max:60,legs:[3,3]},
@@ -597,10 +617,13 @@ async function buildMultiples(){
  const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];
  for(const target of targets){
    let best=null;
+   // odd média por seleção necessária para esta faixa: ordenar só por probabilidade
+   // enchia a múltipla de odds ~1,15 e esgotava as seleções antes da odd mínima.
+   const desiredOdd=Math.pow(Math.sqrt(target.min*target.max),1/((target.legs[0]+target.legs[1])/2));
    for(let iter=0;iter<9000;iter++){
-     const shuffled=[...pool].sort(()=>rng()-.5);
-     // favorecer seleções fortes sem tornar todas as múltiplas iguais
-     shuffled.sort((a,b)=>(b.score+rng()*.55)-(a.score+rng()*.55));
+     const shuffled=[...pool];
+     shuffled.forEach(s=>{s._key=s.score*.35-Math.abs(Math.log(s.odd/desiredOdd))*1.2+rng()*.45});
+     shuffled.sort((a,b)=>b._key-a._key);
      const legs=[],matches=new Set(),leagues={};
      let total=1,prob=1;
      for(const s of shuffled){
