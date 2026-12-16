@@ -594,7 +594,7 @@ async function buildMultiples(){
    {name:"4 · Agressiva",min:25,max:40,legs:[5,7]},
    {name:"5 · Longshot controlada",min:40,max:50,legs:[5,8]}
  ];
- const usedSignatures=new Set(),results=[];
+ const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];
  for(const target of targets){
    let best=null;
    for(let iter=0;iter<9000;iter++){
@@ -605,7 +605,7 @@ async function buildMultiples(){
      let total=1,prob=1;
      for(const s of shuffled){
        const matchKey=norm(s.match)+"|"+String(s.kickoff).slice(0,10);
-       if(matches.has(s.matchId)||matches.has(matchKey))continue;
+       if(matches.has(s.matchId)||matches.has(matchKey)||usedMatchKeys.has(matchKey)||usedMatchKeys.has(s.matchId))continue;
        if(mode==="includeCorrect"&&s.market==="Resultado correto"&&legs.some(x=>x.market==="Resultado correto"))continue;
        if((leagues[s.league]||0)>=2)continue;
        if(total*s.odd>target.max)continue;
@@ -620,7 +620,7 @@ async function buildMultiples(){
      const objective=Math.log(prob)-(legs.filter(s=>!s.real).length*.015);
      if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
    }
-   if(best){usedSignatures.add(best.signature);results.push(best)}
+   if(best){usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(norm(s.match)+"|"+String(s.kickoff).slice(0,10))});results.push(best)}
  }
  $("multiplesList").innerHTML=results.length?results.map(r=>`
   <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
