@@ -355,12 +355,12 @@ function automaticFactors(m){
  let h2hValue=0;h2hMatches.forEach(x=>{const homeIsCurrent=norm(x.home)===norm(m.home);const gf=homeIsCurrent?x.scoreH:x.scoreA,ga=homeIsCurrent?x.scoreA:x.scoreH;if(gf!==null&&ga!==null)h2hValue+=gf>ga?1:gf<ga?-1:0});
  h2hValue=h2hMatches.length?clamp(h2hValue/h2hMatches.length*3,-5,5):0;
  const newsItems=contextData.news[code]||[];
- const teamNews=team=>newsItems.filter(a=>norm(a.headline+" "+a.description).includes(norm(team).split(" ")[0]));
+ const teamNews=team=>{const clean=cleanTeamName(team);const tokens=clean.split(" ").filter(x=>x.length>2&&!["real","atletico","sporting","clube","united","city"].includes(x));const key=tokens.sort((a,b)=>b.length-a.length)[0]||clean;return newsItems.filter(a=>{const t=" "+norm(a.headline+" "+a.description)+" ";return clean&&t.includes(" "+clean+" ")||key&&t.includes(" "+key+" ")})};
  const signalScore=items=>{let v=0;items.forEach(a=>{const t=norm(a.headline+" "+a.description);
-   if(/injur|lesion|out|suspend|doubt|duvida|miss/.test(t))v-=1;
-   if(/return|fit|back|regress|recuper/.test(t))v+=1;
-   if(/sack|pressure|crisis|protest|conflict|pressao|crise/.test(t))v-=1;
-   if(/win|victory|confidence|vitoria|confianca/.test(t))v+=.5;});return v};
+   if(/\b(injur\w*|lesion\w*|suspend\w*|doubt\w*|duvida\w*|miss\w*|ruled out)\b/.test(t))v-=1;
+   if(/\b(return\w*|fit|regress\w*|recuper\w*)\b/.test(t))v+=1;
+   if(/\b(sack\w*|pressure|crisis|protest\w*|conflict|pressao|crise)\b/.test(t))v-=1;
+   if(/\b(win|victory|confidence|vitoria|confianca)\b/.test(t))v+=.5;});return v};
  const homeNews=teamNews(m.home),awayNews=teamNews(m.away);
  const insider=clamp((signalScore(homeNews)-signalScore(awayNews))*1.2,-5,5);
  const insiderDetail=(homeNews.length||awayNews.length)?`Sinais públicos recentes: ${[...homeNews,...awayNews].slice(0,3).map(a=>a.headline).join(" · ")}`:"Sem sinais públicos/insider verificáveis nas notícias da liga; fator neutro, sem rumores inventados.";
