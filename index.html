@@ -214,7 +214,7 @@ function marketsFor(m){
   mk("1X2",`1 · ${m.home}`,fair[0],m.oddsHome),
   mk("1X2","X · Empate",fair[1],m.oddsDraw),
   mk("1X2",`2 · ${m.away}`,fair[2],m.oddsAway),
-  mk("Possibilidade de empate",`Empate possível · ${m.home} x ${m.away}`,fair[1],m.oddsDraw),
+  mk("Possibilidade de empate",`Empate possível · ${m.home} x ${m.away}`,m._drawContext?m._drawContext.prob:.26),
   mk("Dupla hipótese",`1X · ${m.home} ou empate`,fair[0]+fair[1]),
   mk("Dupla hipótese",`X2 · Empate ou ${m.away}`,fair[1]+fair[2]),
   mk("Dupla hipótese",`12 · ${m.home} ou ${m.away}`,fair[0]+fair[2]),
@@ -382,6 +382,16 @@ function automaticFactors(m){
   {name:"Confronto direto recente",value:h2hValue,weight:.05,confidence:h2hMatches.length?"baixa/média":"sem dados",detail:h2hMatches.length?`${h2hMatches.length} confronto(s) direto(s) recente(s) na fonte.`:"Sem confronto direto recente na fonte; fator neutro."},
   {name:"Sinais insider / notícias públicas",value:insider,weight:.06,confidence:(homeNews.length||awayNews.length)?"baixa":"sem dados",detail:insiderDetail}
  ];
+ const pressureBoth=(hs&&as)?((hs.rank/hs.teams<=.2||hs.rank/hs.teams>=.82?1:hs.rank/hs.teams<=.4||hs.rank/hs.teams>=.65?.5:0)+(as.rank/as.teams<=.2||as.rank/as.teams>=.82?1:as.rank/as.teams<=.4||as.rank/as.teams>=.65?.5:0))/2:(isCup?.7:.3);
+ const balance=1-Math.min(1,Math.abs(quality)/5);
+ const lowScoring=(hh.gf!==null&&ah.gf!==null)?clamp((2.6-((hh.gf+hh.ga+ah.gf+ah.ga)/2))*.25,-.4,.6):0;
+ const rotationBoth=((homeRot+awayRot)/4);
+ const absencesBoth=(hi!==null&&ai!==null)?Math.min(1,(hi+ai)/8):0;
+ const congestionBoth=((hh.restDays!==null&&hh.restDays<3?1:0)+(ah.restDays!==null&&ah.restDays<3?1:0)+(hh.nextDays!==null&&hh.nextDays<=3?1:0)+(ah.nextDays!==null&&ah.nextDays<=3?1:0))/4;
+ const h2hDraws=h2hMatches.length?h2hMatches.filter(x=>x.scoreH!==null&&x.scoreH===x.scoreA).length/h2hMatches.length:.25;
+ const drawProb=clamp(.22+(drawRate-.25)*.35+balance*.05+pressureBoth*.035+lowScoring*.04+rotationBoth*.025+absencesBoth*.02+congestionBoth*.02+(h2hDraws-.25)*.05-Math.abs(mood)*.004,.14,.42);
+ m._drawContext={prob:drawProb,detail:`Empate calculado sem odds: equilíbrio ${pct(balance)}, pressão/objetivo dos dois ${pct(pressureBoth)}, taxa de empates ${pct(drawRate)}, rotação dos dois ${pct(rotationBoth)}, ausências/castigos registados ${hi===null||ai===null?"sem dados":hi+ai}, congestionamento ${pct(congestionBoth)}, perfil de golos ${hh.gf===null?"sem dados":"baixo/moderado conforme GF/GA recentes"}, H2H empates ${pct(h2hDraws)}.`};
+ factors.push({name:"Possibilidade de empate (sem odds)",value:clamp((drawProb-.26)*18,-5,5),weight:0,confidence:"média",detail:m._drawContext.detail});
  m._factors=factors;m._contextSignature=contextLoadedFor;return factors;
 }
 function adjustedProbabilities(m){
