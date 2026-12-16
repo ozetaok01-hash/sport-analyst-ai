@@ -148,7 +148,7 @@ const popularLeagues=["Liga Portugal","Premier League","La Liga","Serie A","Bund
 function leagueRank(l){const i=popularLeagues.indexOf(l);return i<0?popularLeagues.length:i}
 function sortLeagues(a,b){return leagueRank(a)-leagueRank(b)||a.localeCompare(b,"pt")}
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],seed=Date.now()%100000;
-let contextData={standings:{},injuries:{},forms:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
+let contextData={standings:{},injuries:{},forms:{},news:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
 const leagueCodeByName={"Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","Süper Lig":"tur.1","MLS":"usa.1","Championship":"eng.2","League One":"eng.3","League Two":"eng.4","Segunda Division":"esp.2","Serie B":"ita.2","2. Bundesliga":"ger.2","3. Liga":"ger.3","Jupiler Pro League":"bel.1","Swiss Super League":"sui.1","Greek Super League":"gre.1","Romania Liga I":"rou.1","Croatia HNL":"cro.1","Hungary NB I":"hun.1","Ekstraklasa":"pol.1","A-League":"aus.1","J1 League":"jpn.1","Primera A":"col.1","Primera Nacional":"arg.2","Czech FNL":"cze.2"};
 function canonicalLeague(name){const code=leagueCodeByName[name];return code&&leagueNames[code]?leagueNames[code]:name}
 
@@ -246,7 +246,7 @@ function teamHistory(team,beforeIso){
    .sort((a,b)=>new Date(b.kickoffAt)-new Date(a.kickoffAt));
  const next=allMatches.filter(m=>m.status!=="FT"&&new Date(m.kickoffAt).getTime()>before&&(norm(m.home)===key||norm(m.away)===key))
    .sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt))[0];
- const last5=past.slice(0,5);let pts=0,gf=0,ga=0,wins=0,draws=0,losses=0,btts=0,overs=0,clean=0;
+ const last5=past.slice(0,5);let pts=0,gf=0,ga=0,wins=0,draws=0,losses=0,btts=0,overs=0,clean=0,homePts=0,homeGames=0,awayPts=0,awayGames=0;
  last5.forEach(m=>{const home=norm(m.home)===key,forGoals=home?m.scoreH:m.scoreA,against=home?m.scoreA:m.scoreH;
    if(forGoals===null||forGoals===undefined||against===null||against===undefined)return;
    gf+=forGoals;ga+=against;if(forGoals>against){pts+=3;wins++}else if(forGoals===against){pts++;draws++}else losses++;
@@ -255,7 +255,7 @@ function teamHistory(team,beforeIso){
    if(f===null||f===undefined)break;const r=f>a?1:f<a?-1:0;if(!streak)streak=r;else if(Math.sign(streak)===r)streak+=r;else break}
  return {games:last5.length,ppg:last5.length?pts/last5.length:null,gf:last5.length?gf/last5.length:null,ga:last5.length?ga/last5.length:null,
    wins,draws,losses,btts:last5.length?btts/last5.length:null,overs:last5.length?overs/last5.length:null,clean:last5.length?clean/last5.length:null,
-   streak,restDays:past[0]?(before-new Date(past[0].kickoffAt).getTime())/864e5:null,
+   streak,homePpg:homeGames?homePts/homeGames:null,awayPpg:awayGames?awayPts/awayGames:null,restDays:past[0]?(before-new Date(past[0].kickoffAt).getTime())/864e5:null,
    nextDays:next?(new Date(next.kickoffAt).getTime()-before)/864e5:null,nextLeague:next?next.leagueLabel:null};
 }
 function findStanding(code,team){
@@ -283,6 +283,7 @@ async function loadContext(matches){
        return {team:e.team.displayName,rank:stats.rank,points:stats.points,games:stats.gamesPlayed,wins:stats.wins,draws:stats.ties,losses:stats.losses,gf:stats.pointsFor,ga:stats.pointsAgainst,teams:entries.length}});
    }).catch(()=>{}));
    jobs.push(fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/injuries`).then(d=>{contextData.injuries[code]=d.injuries||[]}).catch(()=>{}));
+   jobs.push(fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/news?limit=50`).then(d=>{contextData.news[code]=(d.articles||[]).map(a=>({headline:a.headline||"",description:a.description||"",published:a.published||""}))}).catch(()=>{}));
    dates.forEach(date=>jobs.push(fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${date}`).then(d=>{
      (d.events||[]).forEach(ev=>{const comps=ev.competitions?.[0]?.competitors||[];
        const home=comps.find(c=>c.homeAway==="home"),away=comps.find(c=>c.homeAway==="away");
@@ -346,6 +347,23 @@ function automaticFactors(m){
    moneywayConfidence=mw.totalVolume>=10000?"alta":mw.totalVolume>=1000?"média":"baixa";
    moneywayDetail=`Dinheiro matched Betfair: 1 ${pct(mw.shares[0])} · X ${pct(mw.shares[1])} · 2 ${pct(mw.shares[2])}; volume £${Math.round(mw.totalVolume).toLocaleString("pt-PT")}; diferença vs preço justo: 1 ${diffs[0]>=0?"+":""}${(diffs[0]*100).toFixed(1)} pp · X ${diffs[1]>=0?"+":""}${(diffs[1]*100).toFixed(1)} pp · 2 ${diffs[2]>=0?"+":""}${(diffs[2]*100).toFixed(1)} pp.`;
  }
+ const venueForm=(hh.homePpg!==null&&ah.awayPpg!==null)?clamp((hh.homePpg-ah.awayPpg)*1.8,-5,5):0;
+ const attackDefense=(hh.gf!==null&&ah.gf!==null)?clamp((((hh.gf+ah.ga)/2)-((ah.gf+hh.ga)/2))*1.6,-5,5):tactical;
+ const consistency=(hh.clean!==null&&ah.clean!==null)?clamp((hh.clean-ah.clean)*4+(hh.btts-ah.btts)*1.5,-5,5):0;
+ const congestion=clamp(((hh.restDays!==null&&hh.restDays<3?-1.5:0)+(ah.restDays!==null&&ah.restDays<3?1.5:0))+((hh.nextDays!==null&&hh.nextDays<=3?-1:0)+(ah.nextDays!==null&&ah.nextDays<=3?1:0)),-5,5);
+ const h2hMatches=allMatches.filter(x=>x.status==="FT"&&new Date(x.kickoffAt).getTime()<new Date(m.kickoffAt).getTime()&&((norm(x.home)===norm(m.home)&&norm(x.away)===norm(m.away))||(norm(x.home)===norm(m.away)&&norm(x.away)===norm(m.home)))).slice(-5);
+ let h2hValue=0;h2hMatches.forEach(x=>{const homeIsCurrent=norm(x.home)===norm(m.home);const gf=homeIsCurrent?x.scoreH:x.scoreA,ga=homeIsCurrent?x.scoreA:x.scoreH;if(gf!==null&&ga!==null)h2hValue+=gf>ga?1:gf<ga?-1:0});
+ h2hValue=h2hMatches.length?clamp(h2hValue/h2hMatches.length*3,-5,5):0;
+ const newsItems=contextData.news[code]||[];
+ const teamNews=team=>newsItems.filter(a=>norm(a.headline+" "+a.description).includes(norm(team).split(" ")[0]));
+ const signalScore=items=>{let v=0;items.forEach(a=>{const t=norm(a.headline+" "+a.description);
+   if(/injur|lesion|out|suspend|doubt|duvida|miss/.test(t))v-=1;
+   if(/return|fit|back|regress|recuper/.test(t))v+=1;
+   if(/sack|pressure|crisis|protest|conflict|pressao|crise/.test(t))v-=1;
+   if(/win|victory|confidence|vitoria|confianca/.test(t))v+=.5;});return v};
+ const homeNews=teamNews(m.home),awayNews=teamNews(m.away);
+ const insider=clamp((signalScore(homeNews)-signalScore(awayNews))*1.2,-5,5);
+ const insiderDetail=(homeNews.length||awayNews.length)?`Sinais públicos recentes: ${[...homeNews,...awayNews].slice(0,3).map(a=>a.headline).join(" · ")}`:"Sem sinais públicos/insider verificáveis nas notícias da liga; fator neutro, sem rumores inventados.";
  const factors=[
   {name:"Moneyway (dinheiro matched)",value:moneywayValue,weight:0,confidence:moneywayConfidence,detail:moneywayDetail},
   {name:"Desempenho e forma",value:quality,weight:.30,confidence:(homeRecord||espn.homeForm)?"média/alta":"baixa",detail:`Registo ${m.homeRecord||espn.homeRecord||"—"} vs ${m.awayRecord||espn.awayRecord||"—"}; forma ${espn.homeForm||"—"} vs ${espn.awayForm||"—"}.`},
@@ -355,7 +373,13 @@ function automaticFactors(m){
   {name:"Descanso e viagem",value:rest,weight:.05,confidence:hh.restDays!==null&&ah.restDays!==null?"média":"baixa",detail:`Descanso estimado: casa ${hh.restDays===null?"—":hh.restDays.toFixed(1)+" dias"} · visitante ${ah.restDays===null?"—":ah.restDays.toFixed(1)+" dias"}; vantagem casa incluída.`},
   {name:"Mood interno / momento",value:mood,weight:.08,confidence:espn.homeForm||hh.games?"média":"baixa",detail:`Sequência recente: casa ${hh.streak} · visitante ${ah.streak}; forma ESPN ${espn.homeForm||"—"} vs ${espn.awayForm||"—"}.`},
   {name:"Encaixe tático",value:tactical,weight:.10,confidence:hh.games&&ah.games?"média":"baixa",detail:`Perfil recente GF/GA por jogo: casa ${hh.gf===null?"—":hh.gf.toFixed(2)+"/"+hh.ga.toFixed(2)} · visitante ${ah.gf===null?"—":ah.gf.toFixed(2)+"/"+ah.ga.toFixed(2)}.`},
-  {name:"Tendência para empate",value:draw,weight:.08,confidence:homeRecord&&awayRecord?"média":"baixa",detail:`Taxa de empates dos registos: ${pct(drawRate)}.`}
+  {name:"Tendência para empate",value:draw,weight:.08,confidence:homeRecord&&awayRecord?"média":"baixa",detail:`Taxa de empates dos registos: ${pct(drawRate)}.`},
+  {name:"Desempenho casa/fora",value:venueForm,weight:.12,confidence:hh.homePpg!==null&&ah.awayPpg!==null?"média":"baixa",detail:`Pontos/jogo recentes: casa em casa ${hh.homePpg===null?"—":hh.homePpg.toFixed(2)} · visitante fora ${ah.awayPpg===null?"—":ah.awayPpg.toFixed(2)}.`},
+  {name:"Ataque vs defesa",value:attackDefense,weight:.12,confidence:hh.gf!==null&&ah.gf!==null?"média":"baixa",detail:`Golos marcados/sofridos recentes por jogo: casa ${hh.gf===null?"—":hh.gf.toFixed(2)+"/"+hh.ga.toFixed(2)} · visitante ${ah.gf===null?"—":ah.gf.toFixed(2)+"/"+ah.ga.toFixed(2)}.`},
+  {name:"Consistência defensiva",value:consistency,weight:.06,confidence:hh.clean!==null&&ah.clean!==null?"média":"baixa",detail:`Jogos sem sofrer recentes: casa ${hh.clean===null?"—":pct(hh.clean)} · visitante ${ah.clean===null?"—":pct(ah.clean)}; ambas marcam: casa ${hh.btts===null?"—":pct(hh.btts)} · visitante ${ah.btts===null?"—":pct(ah.btts)}.`},
+  {name:"Calendário e congestionamento",value:congestion,weight:.08,confidence:"média",detail:`Descanso/próximo jogo: casa ${hh.restDays===null?"—":hh.restDays.toFixed(1)+"d"} / ${hh.nextDays===null?"—":hh.nextDays.toFixed(1)+"d"} · visitante ${ah.restDays===null?"—":ah.restDays.toFixed(1)+"d"} / ${ah.nextDays===null?"—":ah.nextDays.toFixed(1)+"d"}.`},
+  {name:"Confronto direto recente",value:h2hValue,weight:.05,confidence:h2hMatches.length?"baixa/média":"sem dados",detail:h2hMatches.length?`${h2hMatches.length} confronto(s) direto(s) recente(s) na fonte.`:"Sem confronto direto recente na fonte; fator neutro."},
+  {name:"Sinais insider / notícias públicas",value:insider,weight:.06,confidence:(homeNews.length||awayNews.length)?"baixa":"sem dados",detail:insiderDetail}
  ];
  m._factors=factors;m._contextSignature=contextLoadedFor;return factors;
 }
