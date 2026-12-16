@@ -127,7 +127,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
 <section id="tab-multiples" class="hidden">
   <div class="card">
     <h2>5 múltiplas analisadas</h2>
-    <p>Ordenadas da mais segura para a mais agressiva. Cada uma fica entre odd 3.00 e 50.00, sem repetir jogos dentro da múltipla nem entre múltiplas.</p>
+    <p>Análise própria, sem copiar tips: desempenho, para o que jogam, calendário, rotação, lesões/castigos, mood e encaixe. Ordenadas da mais segura para a mais agressiva. Cada uma fica entre odd 3.00 e 50.00, sem repetir jogos dentro da múltipla nem entre múltiplas.</p>
     <label>Tipo de múltiplas<select id="multipleMode"><option value="normal">Normais (sem resultado correto)</option><option value="includeCorrect" selected>Incluir resultados corretos</option><option value="onlyCorrect">Só resultados corretos</option><option value="onlyDraws">Só empates</option></select></label><p class="note">Nos resultados corretos, a odd é estimada pelo modelo e deve ser confirmada na casa de apostas.</p><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
     <button class="primary" id="rebuildBtn" type="button">GERAR OUTRA COMBINAÇÃO</button>
   </div>
@@ -279,7 +279,13 @@ function marketsFor(m){
  correctScores.sort((a,b)=>b.prob-a.prob).slice(0,8).forEach(cs=>{
    list.push(mk("Resultado correto",`Resultado correto ${cs.h}-${cs.a}`,cs.prob));
  });
- list.forEach(s=>{s.expectedHomeGoals=fit.lh;s.expectedAwayGoals=fit.la;s.score=Math.log(Math.max(.01,s.prob))});
+ const factors=automaticFactors(m);
+ const topFactors=[...factors].filter(f=>f.weight>0).sort((a,b)=>Math.abs(b.value*b.weight)-Math.abs(a.value*a.weight)).slice(0,3);
+ const rationale=topFactors.map(f=>`${f.name}: ${f.detail}`).join(" ");
+ const weakMarkets=["Par/ímpar","Total exato de golos","Intervalo/final","Marcar primeiro","Marcar último","Segunda parte","Foras de jogo","Faltas"];
+ list.forEach(s=>{s.expectedHomeGoals=fit.lh;s.expectedAwayGoals=fit.la;s.rationale=rationale;
+   s.foundation=weakMarkets.includes(s.market)?0:["Cantos","Cartões","Remates","Remates da equipa","Remates à baliza","Cantos da equipa"].includes(s.market)?1:2;
+   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.18;});
  return list;
 }
 
@@ -584,7 +590,7 @@ async function buildMultiples(){
    .filter(s=>{
      if(s.market==="Resultado correto")return mode!=="normal"&&includeEstimated&&s.prob>=.06&&s.odd>=4&&s.odd<=18;
      if(s.market==="Possibilidade de empate")return mode!=="onlyCorrect"&&s.prob>=.20&&s.prob<=.45&&s.odd>=2.2&&s.odd<=5.5;
-     return mode!=="onlyCorrect"&&mode!=="onlyDraws"&&(s.real||includeEstimated)&&s.prob>=.30&&s.prob<=.90&&s.odd>=1.12&&s.odd<=4.5;
+     return mode!=="onlyCorrect"&&mode!=="onlyDraws"&&s.foundation>0&&(s.real||includeEstimated)&&s.prob>=.30&&s.prob<=.90&&s.odd>=1.12&&s.odd<=4.5;
    })
    .sort((a,b)=>b.score-a.score);
  // Pool diverso por jogo: as seleções mais prováveis têm odds baixas e, sozinhas,
@@ -674,7 +680,7 @@ async function buildMultiples(){
   <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
   <p class="note">Objetivo ${odd(r.target.min)}–${odd(r.target.max)} · ${r.legs.length} seleções · probabilidade ${pct(r.prob)} · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
-  ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span></div>
+  ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">Fundamento: ${esc(s.rationale||"análise própria de desempenho, objetivo, calendário, rotação e ausências")}</span></div>
   <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} · ${s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
   </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar estas múltiplas. Seleciona mais ligas ou jogos.</p>";
  if(results.length<5&&results.length>0)$("multiplesList").innerHTML+=`<p class="note">Só foi possível montar ${results.length} múltipla(s) com os jogos selecionados. Adiciona mais ligas/jogos para completar as cinco.</p>`;
