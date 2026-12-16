@@ -592,7 +592,12 @@ async function buildMultiples(){
  // Guardamos também seleções de odd mais alta de cada jogo para haver combinações possíveis.
  const byMatch={};pool.forEach(s=>{(byMatch[s.matchId] ||= []).push(s)});
  pool=Object.values(byMatch).flatMap(list=>{
-   const keep=new Set([...list.slice(0,3),...list.filter(s=>s.odd>=1.7).slice(0,3),...list.filter(s=>s.market==="Resultado correto").slice(0,1)]);
+   // Guardar seleções em várias faixas de odd: só com as mais seguras (odd ~1,15-1,80)
+   // as múltiplas de odd alta precisavam de tantas seleções que esgotavam os jogos
+   // disponíveis e a última múltipla ficava por montar.
+   const keep=new Set([...list.slice(0,2),...list.filter(s=>s.odd>=1.7).slice(0,2),
+     ...list.filter(s=>s.odd>=2.2).slice(0,2),...list.filter(s=>s.odd>=3).slice(0,1),
+     ...list.filter(s=>s.market==="Resultado correto").slice(0,3)]);
    return [...keep];
  });
  const targets=mode==="onlyDraws"?[
@@ -602,11 +607,13 @@ async function buildMultiples(){
    {name:"4 · Empates quíntupla",min:250,max:800,legs:[5,5]},
    {name:"5 · Empates longshot",min:800,max:3000,legs:[5,6]}
  ]:mode==="onlyCorrect"?[
-   {name:"1 · Resultado correto dupla",min:25,max:90,legs:[2,2]},
-   {name:"2 · Resultado correto tripla",min:90,max:250,legs:[3,3]},
-   {name:"3 · Resultado correto tripla+",min:250,max:600,legs:[3,3]},
-   {name:"4 · Resultado correto quádrupla",min:600,max:2500,legs:[4,4]},
-   {name:"5 · Resultado correto longshot",min:2500,max:12000,legs:[4,5]}
+   // Faixas ajustadas às odds reais de resultado correto (placar mais provável ~7-10):
+   // as anteriores pediam produtos que as seleções disponíveis não conseguiam formar.
+   {name:"1 · Resultado correto dupla",min:30,max:110,legs:[2,2]},
+   {name:"2 · Resultado correto tripla",min:200,max:700,legs:[3,3]},
+   {name:"3 · Resultado correto quádrupla",min:700,max:4500,legs:[4,4]},
+   {name:"4 · Resultado correto quádrupla+",min:4500,max:14000,legs:[4,4]},
+   {name:"5 · Resultado correto longshot",min:10000,max:150000,legs:[5,5]}
  ]:[
    {name:"1 · Segura",min:3,max:6,legs:[2,4]},
    {name:"2 · Equilibrada",min:6,max:12,legs:[3,5]},
@@ -615,12 +622,25 @@ async function buildMultiples(){
    {name:"5 · Longshot controlada",min:40,max:50,legs:[4,8]}
  ];
  const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];
- for(const target of targets){
+ // Jogos distintos disponíveis: sem reservar jogos para as múltiplas seguintes,
+ // as primeiras consumiam quase todos e a última ficava sem jogos (ex.: 19 jogos
+ // em 18/12 davam só 4 múltiplas normais, mesmo cabendo 5 sem repetir jogos).
+ const availableMatches=new Set(pool.map(s=>norm(s.match)+"|"+String(s.kickoff).slice(0,10))).size;
+ const poolMinOdd=Math.min(...pool.map(s=>s.odd)),poolMaxOdd=Math.max(...pool.map(s=>s.odd));
+ const totalMinLegs=targets.reduce((a,t)=>a+t.legs[0],0);
+ for(let ti=0;ti<targets.length;ti++){
+   const target=targets[ti];
+   const reserve=availableMatches>=totalMinLegs?targets.slice(ti+1).reduce((a,t)=>a+t.legs[0],0):0;
+   const usedCount=results.reduce((a,r)=>a+r.legs.length,0);
+   const maxLegs=Math.max(target.legs[0],Math.min(target.legs[1],availableMatches-usedCount-reserve));
    let best=null;
    // odd média por seleção necessária para esta faixa: ordenar só por probabilidade
    // enchia a múltipla de odds ~1,15 e esgotava as seleções antes da odd mínima.
-   const desiredOdd=Math.pow(Math.sqrt(target.min*target.max),1/((target.legs[0]+target.legs[1])/2));
-   for(let iter=0;iter<9000;iter++){
+   const desiredOdd=Math.pow(Math.sqrt(target.min*target.max),1/((target.legs[0]+maxLegs)/2));
+   // Com muitos jogos (ex.: "Próximos jogos") 9000 tentativas por múltipla demoravam
+   // mais de um minuto; menos tentativas chegam quando há muitas seleções por onde escolher.
+   const iterations=pool.length>800?700:pool.length>400?1800:4000;
+   for(let iter=0;iter<iterations;iter++){
      const shuffled=[...pool];
      shuffled.forEach(s=>{s._key=s.score*.35-Math.abs(Math.log(s.odd/desiredOdd))*1.2+rng()*.45});
      shuffled.sort((a,b)=>b._key-a._key);
@@ -632,9 +652,14 @@ async function buildMultiples(){
        if(mode==="includeCorrect"&&s.market==="Resultado correto"&&legs.some(x=>x.market==="Resultado correto"))continue;
        if((leagues[s.league]||0)>=4)continue;
        if(total*s.odd>target.max)continue;
+       // Não pintar a múltipla num canto: ainda têm de caber as seleções mínimas
+       // que faltam sem passar da odd máxima, e tem de ser possível chegar à mínima.
+       const stillNeeded=target.legs[0]-legs.length-1;
+       if(stillNeeded>0&&total*s.odd*Math.pow(poolMinOdd,stillNeeded)>target.max)continue;
+       if(total*s.odd*Math.pow(poolMaxOdd,maxLegs-legs.length-1)<target.min)continue;
        legs.push(s);matches.add(s.matchId);matches.add(matchKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
        if(total>=target.min&&legs.length>=target.legs[0])break;
-       if(legs.length>=target.legs[1])break;
+       if(legs.length>=maxLegs)break;
      }
      if(total<target.min||total>target.max||legs.length<target.legs[0])continue;
      const signature=legs.map(s=>s.matchId+s.label).sort().join("|");
