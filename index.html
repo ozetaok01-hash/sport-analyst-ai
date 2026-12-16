@@ -59,7 +59,7 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right}th:
     <h2>Jogos disponíveis</h2>
     <p id="status" class="status">A carregar jogos e odds...</p>
     <div class="row">
-      <label>Dia<select id="day"><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="next">Próximos jogos</option></select></label>
+      <label>Dia<select id="day"><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="day2">Depois de amanhã</option><option value="next">Próximos jogos</option></select></label>
       <label>Pesquisar<input id="search" placeholder="Equipa ou liga"></label>
     </div>
     <h3 style="margin-top:18px">Ligas</h3>
@@ -361,7 +361,7 @@ function dayMatches(){
  const now=new Date(),start=new Date(now);start.setHours(0,0,0,0);
  const mode=$("day").value;
  if(mode==="next")return allMatches.filter(m=>new Date(m.kickoffAt)>=new Date(now.getTime()-3*3600e3)&&m.status!=="FT");
- const s=new Date(start);if(mode==="tomorrow")s.setDate(s.getDate()+1);
+ const s=new Date(start);const offset=mode==="tomorrow"?1:mode==="day2"?2:0;s.setDate(s.getDate()+offset);
  const e=new Date(s);e.setDate(e.getDate()+1);
  return allMatches.filter(m=>{const d=new Date(m.kickoffAt);return d>=s&&d<e});
 }
@@ -506,6 +506,14 @@ $("noLeagues").onclick=()=>{selectedLeagues.clear();syncSelectedGames();renderLe
 $("analyseBtn").onclick=analyseSelected;
 $("buildBtn").onclick=buildMultiples;
 $("rebuildBtn").onclick=()=>{seed=Date.now()%100000;buildMultiples()};
+function labelDays(){
+ const fmt=d=>d.toLocaleDateString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit"});
+ const today=new Date(),tomorrow=new Date(),day2=new Date();
+ tomorrow.setDate(today.getDate()+1);day2.setDate(today.getDate()+2);
+ const labels={today:`Hoje · ${fmt(today)}`,tomorrow:`Amanhã · ${fmt(tomorrow)}`,day2:`Depois de amanhã · ${fmt(day2)}`,next:"Próximos jogos"};
+ [...$("day").options].forEach(o=>o.textContent=labels[o.value]||o.textContent);
+}
+labelDays();
 loadData();
 </script>
 </body>

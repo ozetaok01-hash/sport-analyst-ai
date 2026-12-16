@@ -4,7 +4,7 @@ App web simples, em português, para analisar os jogos do dia e montar múltipla
 
 ## Fluxo
 
-1. **Jogos** — lista os jogos disponíveis hoje, amanhã ou próximos; permite selecionar várias ligas e desmarcar jogos individuais.
+1. **Jogos** — lista os jogos disponíveis hoje, amanhã, depois de amanhã ou próximos; permite selecionar várias ligas e desmarcar jogos individuais.
 2. **Análise** — avalia todos os jogos selecionados e todas as seleções de mercado.
 3. **5 Múltiplas** — gera cinco múltiplas entre odd 5.00 e 50.00:
    - Segura: 5.00–8.00
