@@ -455,10 +455,10 @@ async function loadData(){
  $("status").textContent="A carregar jogos, odds e Moneyway...";
  await loadMoneyway();
  const [scores,fair]=await Promise.allSettled([fetchJson("https://asianscore.com/api/scores"),fetchJson("https://tipsaudit.com/api/v1/predictions")]);
- if(scores.status!=="fulfilled"){$("status").textContent="Não consegui carregar os jogos. Tenta novamente daqui a pouco.";return}
  const fairList=fair.status==="fulfilled"&&Array.isArray(fair.value.predictions)?fair.value.predictions:[];
+ if(scores.status!=="fulfilled"&&!fairList.length){$("status").textContent="Não consegui carregar os jogos. Tenta novamente daqui a pouco.";return}
  const fairMap=new Map(fairList.map(p=>[`${norm(p.home)}|${norm(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`,p]));
- allMatches=(scores.value.matches||[]).filter(m=>m.sport==="football").map(m=>{
+ allMatches=((scores.status==="fulfilled"?scores.value.matches:[])||[]).filter(m=>m.sport==="football").map(m=>{
    const f=fairMap.get(`${norm(m.home)}|${norm(m.away)}|${String(m.kickoffAt||"").slice(0,10)}`);
    return {...m,leagueLabel:leagueLabel(m),fairProbabilities:f?f.fair_probabilities:null};
  });
