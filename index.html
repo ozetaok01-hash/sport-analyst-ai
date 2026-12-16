@@ -44,7 +44,7 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right}th:
 <body><div class="wrap">
 <header>
   <h1>SPORT ANALYST AI</h1>
-  <p class="sub">Escolhe as ligas e jogos do dia. Eu analiso os mercados e monto <strong>5 múltiplas</strong> entre odd <strong>5.00 e 50.00</strong>.</p>
+  <p class="sub">Escolhe as ligas e jogos do dia. Eu calculo automaticamente os fatores diferenciais, analiso os mercados e monto <strong>5 múltiplas</strong> entre odd <strong>5.00 e 50.00</strong>.</p>
 </header>
 
 <nav class="tabs" aria-label="Secções">
@@ -101,7 +101,7 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right}th:
 </main>
 
 <footer>
-  Fontes: AsianScore para jogos/odds 1X2 · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
+  Fontes: AsianScore para jogos/odds 1X2 · ESPN para forma, classificação e disponibilidade quando disponível · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
   Mercados derivados são estimativas Poisson do modelo. Confirma sempre onzes, lesões, rotações e odds atuais. 18+
 </footer>
 </div>
@@ -111,6 +111,8 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right}th:
 const $=id=>document.getElementById(id);
 const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana"};
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],seed=Date.now()%100000;
+let contextData={standings:{},injuries:{},forms:{}},contextLoadedFor="";
+const leagueCodeByName={"Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","MLS":"usa.1"};
 
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function norm(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
@@ -162,7 +164,7 @@ function fitPoisson(target){
  return best;
 }
 function marketsFor(m){
- const fair=fairProbabilities(m);if(!fair)return[];
+ const fair=adjustedProbabilities(m);if(!fair)return[];
  const fit=fitPoisson(fair),matrix=scoreMatrix(fit.lh,fit.la);
  const sumWhere=fn=>{let s=0;matrix.forEach((row,h)=>row.forEach((p,a)=>{if(fn(h,a))s+=p}));return s};
  const mk=(market,label,prob,realOdd=null)=>({
@@ -188,6 +190,115 @@ function marketsFor(m){
  });
  list.forEach(s=>{s.expectedHomeGoals=fit.lh;s.expectedAwayGoals=fit.la;s.score=Math.log(Math.max(.01,s.prob))+Math.max(-.15,Math.min(.15,s.edge))*2+(s.real?.08:0)});
  return list;
+}
+
+
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function leagueCode(m){return m.leagueCode||leagueCodeByName[m.leagueLabel]||leagueCodeByName[m.league]||""}
+function parseRecord(r){const x=String(r||"").split("-").map(Number);return x.length===3&&x.every(Number.isFinite)?{w:x[0],d:x[1],l:x[2],games:x[0]+x[1]+x[2],ppg:(x[0]*3+x[1])/Math.max(1,x[0]+x[1]+x[2])}:null}
+function formPoints(form){return [...String(form||"")].reduce((a,c)=>a+(c==="W"?3:c==="D"?1:0),0)}
+function teamHistory(team,beforeIso){
+ const key=norm(team),before=new Date(beforeIso).getTime();
+ const past=allMatches.filter(m=>m.status==="FT"&&new Date(m.kickoffAt).getTime()<before&&(norm(m.home)===key||norm(m.away)===key))
+   .sort((a,b)=>new Date(b.kickoffAt)-new Date(a.kickoffAt));
+ const next=allMatches.filter(m=>m.status!=="FT"&&new Date(m.kickoffAt).getTime()>before&&(norm(m.home)===key||norm(m.away)===key))
+   .sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt))[0];
+ const last5=past.slice(0,5);let pts=0,gf=0,ga=0,wins=0,draws=0,losses=0,btts=0,overs=0,clean=0;
+ last5.forEach(m=>{const home=norm(m.home)===key,forGoals=home?m.scoreH:m.scoreA,against=home?m.scoreA:m.scoreH;
+   if(forGoals===null||forGoals===undefined||against===null||against===undefined)return;
+   gf+=forGoals;ga+=against;if(forGoals>against){pts+=3;wins++}else if(forGoals===against){pts++;draws++}else losses++;
+   if(forGoals>0&&against>0)btts++;if(forGoals+against>2.5)overs++;if(against===0)clean++;});
+ let streak=0;for(const m of past){const home=norm(m.home)===key,f=home?m.scoreH:m.scoreA,a=home?m.scoreA:m.scoreH;
+   if(f===null||f===undefined)break;const r=f>a?1:f<a?-1:0;if(!streak)streak=r;else if(Math.sign(streak)===r)streak+=r;else break}
+ return {games:last5.length,ppg:last5.length?pts/last5.length:null,gf:last5.length?gf/last5.length:null,ga:last5.length?ga/last5.length:null,
+   wins,draws,losses,btts:last5.length?btts/last5.length:null,overs:last5.length?overs/last5.length:null,clean:last5.length?clean/last5.length:null,
+   streak,restDays:past[0]?(before-new Date(past[0].kickoffAt).getTime())/864e5:null,
+   nextDays:next?(new Date(next.kickoffAt).getTime()-before)/864e5:null,nextLeague:next?next.leagueLabel:null};
+}
+function findStanding(code,team){
+ const rows=contextData.standings[code]||[],key=norm(team);
+ return rows.find(r=>norm(r.team)===key)||rows.find(r=>norm(r.team).includes(key)||key.includes(norm(r.team)))||null;
+}
+function injuryCount(code,team){
+ const rows=contextData.injuries[code];if(!Array.isArray(rows)||!rows.length)return null;
+ const key=norm(team);let count=0,found=false;
+ rows.forEach(r=>{const name=norm(r.team?.displayName||r.team?.name||r.team||"");
+   if(name&&(name===key||name.includes(key)||key.includes(name))){found=true;count+=(r.injuries||r.athletes||[]).length||1}});
+ return found?count:0;
+}
+async function loadContext(matches){
+ const codes=[...new Set(matches.map(leagueCode).filter(Boolean))].slice(0,28);
+ const dates=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10).replaceAll("-","")))];
+ const signature=codes.join(",")+"|"+dates.join(",");
+ if(signature===contextLoadedFor)return;
+ contextLoadedFor=signature;
+ const jobs=[];
+ codes.forEach(code=>{
+   jobs.push(fetchJson(`https://site.api.espn.com/apis/v2/sports/soccer/${code}/standings`).then(d=>{
+     const entries=d.children?.[0]?.standings?.entries||d.standings?.entries||[];
+     contextData.standings[code]=entries.map(e=>{const stats=Object.fromEntries((e.stats||[]).map(x=>[x.name,Number(x.value??x.displayValue)]));
+       return {team:e.team.displayName,rank:stats.rank,points:stats.points,games:stats.gamesPlayed,wins:stats.wins,draws:stats.ties,losses:stats.losses,gf:stats.pointsFor,ga:stats.pointsAgainst,teams:entries.length}});
+   }).catch(()=>{}));
+   jobs.push(fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/injuries`).then(d=>{contextData.injuries[code]=d.injuries||[]}).catch(()=>{}));
+   dates.forEach(date=>jobs.push(fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${date}`).then(d=>{
+     (d.events||[]).forEach(ev=>{const comps=ev.competitions?.[0]?.competitors||[];
+       const home=comps.find(c=>c.homeAway==="home"),away=comps.find(c=>c.homeAway==="away");
+       if(home&&away)contextData.forms[`${norm(home.team.displayName)}|${norm(away.team.displayName)}|${String(ev.date).slice(0,10)}`]={homeForm:home.form,awayForm:away.form,homeRecord:home.records?.[0]?.summary,awayRecord:away.records?.[0]?.summary};
+     });
+   }).catch(()=>{})));
+ });
+ await Promise.allSettled(jobs);
+}
+function automaticFactors(m){
+ if(m._factors&&m._contextSignature===contextLoadedFor)return m._factors;
+ const code=leagueCode(m),base=fairProbabilities(m);
+ const espn=contextData.forms[`${norm(m.home)}|${norm(m.away)}|${String(m.kickoffAt).slice(0,10)}`]||{};
+ const homeRecord=parseRecord(m.homeRecord||espn.homeRecord),awayRecord=parseRecord(m.awayRecord||espn.awayRecord);
+ const hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt);
+ const hs=findStanding(code,m.home),as=findStanding(code,m.away);
+ const hi=injuryCount(code,m.home),ai=injuryCount(code,m.away);
+ const isCup=/cup|taça|copa|coppa|champions|europa|conference/i.test(`${m.leagueLabel} ${code}`);
+ const recordDiff=(homeRecord&&awayRecord)?homeRecord.ppg-awayRecord.ppg:0;
+ const formDiff=(espn.homeForm&&espn.awayForm)?(formPoints(espn.homeForm)-formPoints(espn.awayForm))/3:0;
+ const histDiff=(hh.ppg!==null&&ah.ppg!==null)?hh.ppg-ah.ppg:0;
+ const quality=clamp(recordDiff*1.7+formDiff*1.1+histDiff*1.2,-5,5);
+ let objective=0,objectiveDetail="Objetivo inferido pelo registo e tipo de competição.";
+ if(hs&&as){
+   const pressure=r=>{if(!r||!r.teams)return 1;const rel=r.rank/r.teams;return rel<=.2||rel>=.82?2.2:rel<=.4||rel>=.65?1.5:1};
+   objective=clamp((pressure(hs)-pressure(as))*1.6+(as.rank-hs.rank)/Math.max(6,hs.teams)*2,-5,5);
+   objectiveDetail=`${m.home}: ${hs.rank}.º, ${hs.points} pts · ${m.away}: ${as.rank}.º, ${as.points} pts.`;
+ }else if(isCup){objective=clamp(recordDiff*.7,-3,3);objectiveDetail="Jogo de taça/europeu: eliminação ou qualificação aumenta a urgência dos dois lados."}
+ const rotationRisk=(hist,record)=>{let risk=0;if(hist.nextDays!==null&&hist.nextDays<=3)risk+=2;else if(hist.nextDays!==null&&hist.nextDays<=4)risk+=1;
+   if(isCup&&record&&record.ppg>=1.8)risk+=1;if(hist.restDays!==null&&hist.restDays<3)risk+=1;return risk};
+ const homeRot=rotationRisk(hh,homeRecord),awayRot=rotationRisk(ah,awayRecord);
+ const rotation=clamp((awayRot-homeRot)*1.4,-5,5);
+ const availability=(hi!==null&&ai!==null)?clamp((ai-hi)*1.2,-5,5):0;
+ const rest=(hh.restDays!==null&&ah.restDays!==null)?clamp((hh.restDays-ah.restDays)*.8,-5,5):0.7;
+ const mood=clamp((hh.streak-ah.streak)*.8+formDiff*.7,-5,5);
+ const tactical=(hh.gf!==null&&ah.gf!==null)?clamp(((hh.gf-ah.ga)-(ah.gf-hh.ga))*1.2,-5,5)
+   :(hs&&as&&hs.games&&as.games)?clamp((((hs.gf/hs.games)-(as.ga/as.games))-((as.gf/as.games)-(hs.ga/hs.games)))*1.2,-5,5):0;
+ const drawRate=(homeRecord&&awayRecord)?((homeRecord.d/homeRecord.games)+(awayRecord.d/awayRecord.games))/2:.25;
+ const draw=clamp((drawRate-.25)*14+(base?(.27-base[1])*5:0),-5,5);
+ const factors=[
+  {name:"Qualidade e forma",value:quality,weight:.18,confidence:(homeRecord||espn.homeForm)?"média/alta":"baixa",detail:`Registo ${m.homeRecord||espn.homeRecord||"—"} vs ${m.awayRecord||espn.awayRecord||"—"}; forma ${espn.homeForm||"—"} vs ${espn.awayForm||"—"}.`},
+  {name:"Objetivo classificativo",value:objective,weight:.10,confidence:hs&&as?"alta":"média",detail:objectiveDetail},
+  {name:"Rotação provável",value:rotation,weight:.09,confidence:(hh.nextDays!==null||ah.nextDays!==null)?"média":"baixa",detail:`Próximo jogo: casa ${hh.nextDays===null?"—":hh.nextDays.toFixed(1)+" dias"} · visitante ${ah.nextDays===null?"—":ah.nextDays.toFixed(1)+" dias"}${isCup?" · contexto de taça/europeu":""}.`},
+  {name:"Lesões e suspensões",value:availability,weight:.11,confidence:hi!==null&&ai!==null?"média":"sem dados",detail:hi!==null&&ai!==null?`Ausências registadas: casa ${hi} · visitante ${ai}.`:"A fonte pública não devolveu lesões/suspensões fiáveis; fator neutro, sem inventar ausências."},
+  {name:"Descanso e viagem",value:rest,weight:.05,confidence:hh.restDays!==null&&ah.restDays!==null?"média":"baixa",detail:`Descanso estimado: casa ${hh.restDays===null?"—":hh.restDays.toFixed(1)+" dias"} · visitante ${ah.restDays===null?"—":ah.restDays.toFixed(1)+" dias"}; vantagem casa incluída.`},
+  {name:"Mood interno / momento",value:mood,weight:.04,confidence:espn.homeForm||hh.games?"média":"baixa",detail:`Sequência recente: casa ${hh.streak} · visitante ${ah.streak}; forma ESPN ${espn.homeForm||"—"} vs ${espn.awayForm||"—"}.`},
+  {name:"Encaixe tático",value:tactical,weight:.06,confidence:hh.games&&ah.games?"média":"baixa",detail:`Perfil recente GF/GA por jogo: casa ${hh.gf===null?"—":hh.gf.toFixed(2)+"/"+hh.ga.toFixed(2)} · visitante ${ah.gf===null?"—":ah.gf.toFixed(2)+"/"+ah.ga.toFixed(2)}.`},
+  {name:"Tendência para empate",value:draw,weight:.08,confidence:homeRecord&&awayRecord?"média":"baixa",detail:`Taxa de empates dos registos: ${pct(drawRate)}.`}
+ ];
+ m._factors=factors;m._contextSignature=contextLoadedFor;return factors;
+}
+function adjustedProbabilities(m){
+ const base=fairProbabilities(m);if(!base)return null;
+ const factors=automaticFactors(m);
+ let homeShift=0,drawShift=0;
+ factors.forEach(f=>{if(f.name==="Tendência para empate")drawShift+=f.value/5*f.weight;else homeShift+=f.value/5*f.weight});
+ homeShift=clamp(homeShift,-.55,.55);drawShift=clamp(drawShift,-.25,.25);
+ const logits=base.map(x=>Math.log(Math.max(.001,x)));logits[0]+=homeShift;logits[2]-=homeShift;logits[1]+=drawShift;
+ const exps=logits.map(Math.exp),sum=exps.reduce((a,b)=>a+b,0);return exps.map(x=>x/sum);
 }
 
 async function loadData(){
@@ -251,7 +362,7 @@ function renderGames(){
  $("gamesList").innerHTML=Object.keys(groups).sort((a,b)=>a.localeCompare(b,"pt")).map(league=>`
   <section class="league"><div class="league-title"><span>${esc(league)}</span><span>${groups[league].length} jogos</span></div>
   ${groups[league].map(m=>{
-    const fair=fairProbabilities(m),markets=fair?marketsFor(m):[];
+    const fair=adjustedProbabilities(m),markets=fair?marketsFor(m):[],factors=fair?automaticFactors(m):[];
     const oddsBox=(label,value,prob)=>`<div class="odd"><small>${label}</small><b>${value?odd(value):"—"}</b><span>${prob!==null&&prob!==undefined?pct(prob):""}</span></div>`;
     return `<article class="game">
       <div class="game-head"><div><div class="teams">${esc(m.home)} x ${esc(m.away)}</div>
@@ -260,6 +371,11 @@ function renderGames(){
       <div class="odds">${oddsBox("1",m.oddsHome,fair?.[0])}${oddsBox("X",m.oddsDraw,fair?.[1])}${oddsBox("2",m.oddsAway,fair?.[2])}</div>
       ${markets.length?`<details><summary>Ver mercados e probabilidades</summary>
         <p class="note">Golos esperados pelo modelo: ${markets[0].expectedHomeGoals.toFixed(2)} – ${markets[0].expectedAwayGoals.toFixed(2)}. Odds estimadas devem ser confirmadas.</p>
+        <h4>Fatores diferenciais automáticos</h4>
+        <table><thead><tr><th>Fator</th><th>Valor</th><th>Confiança</th></tr></thead><tbody>
+        ${factors.map(f=>`<tr><td><strong>${esc(f.name)}</strong><br><span class="meta">${esc(f.detail)}</span></td><td class="${f.value>0?"pos":f.value<0?"neg":""}">${f.value>0?"+":""}${f.value.toFixed(1)}</td><td>${esc(f.confidence)}</td></tr>`).join("")}
+        </tbody></table>
+        <p class="note">Positivo favorece a casa; negativo favorece a visitante. Na tendência para empate, positivo aumenta o X.</p>
         <table><thead><tr><th>Mercado / seleção</th><th>Prob.</th><th>Odd</th><th>Tipo</th></tr></thead><tbody>
         ${markets.map(s=>`<tr><td>${esc(s.market)} · ${esc(s.label)}</td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td><td><span class="tag">${s.real?"real":s.fairOnly?"justa":"estimada"}</span></td></tr>`).join("")}
         </tbody></table></details>`:'<p class="note">Sem odds 1X2 disponíveis nesta fonte.</p>'}
@@ -271,13 +387,18 @@ function renderGames(){
  });
 }
 
-function analyseSelected(){
+async function analyseSelected(){
  const matches=dayMatches().filter(m=>selectedGames.has(m.id)&&m.status!=="FT"&&fairProbabilities(m));
- analysed=matches.map(m=>({match:m,selections:marketsFor(m)}));
+ $("analysisIntro").textContent="A calcular automaticamente forma, objetivo, rotação, disponibilidade, descanso, mood, encaixe tático e tendência para empate...";
+ showTab("analysis");
+ await loadContext(matches);
+ matches.forEach(m=>{m._factors=null});
+ analysed=matches.map(m=>({match:m,selections:marketsFor(m),factors:automaticFactors(m)}));
+ renderGames();
  const all=analysed.flatMap(x=>x.selections);
  const real=all.filter(s=>s.real).sort((a,b)=>b.edge-a.edge);
  const bestProb=[...all].filter(s=>s.prob>=.55&&s.odd>=1.25).sort((a,b)=>b.score-a.score);
- $("analysisIntro").innerHTML=`Analisei <strong>${matches.length} jogos</strong> e <strong>${all.length} seleções de mercado</strong>. A probabilidade 1X2 vem das odds sem margem; os restantes mercados são derivados por um modelo Poisson de golos esperados.`;
+ $("analysisIntro").innerHTML=`Analisei <strong>${matches.length} jogos</strong> e <strong>${all.length} seleções de mercado</strong>. Os fatores diferenciais foram calculados automaticamente a partir de forma/registo, classificação ESPN, calendário/descanso, próximo jogo, perfil de golos e tendência para empate; lesões só entram quando a fonte devolve dados. As probabilidades finais ajustam as odds sem margem e os restantes mercados são derivados por Poisson.`;
  $("analysisSummary").innerHTML=`<div class="summary">
    <div class="kpi"><small>Jogos analisados</small><strong>${matches.length}</strong></div>
    <div class="kpi"><small>Seleções avaliadas</small><strong>${all.length}</strong></div>
@@ -288,8 +409,8 @@ function analyseSelected(){
  showTab("analysis");
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-function buildMultiples(){
- if(!analysed.length)analyseSelected();
+async function buildMultiples(){
+ if(!analysed.length)await analyseSelected();
  const includeEstimated=$("includeEstimated").checked;
  let pool=analysed.flatMap(x=>x.selections)
    .filter(s=>(s.real||includeEstimated)&&s.prob>=.38&&s.prob<=.88&&s.odd>=1.18&&s.odd<=3.6)

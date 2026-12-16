@@ -23,6 +23,17 @@ App web simples, em português, para analisar os jogos do dia e montar múltipla
   - ambas marcam;
   - mais/menos de 1,5, 2,5 e 3,5 golos.
 - Cada seleção mostra probabilidade, odd e se a odd é real, justa ou estimada.
+- Fatores diferenciais calculados automaticamente pelo modelo, sem sliders do utilizador:
+  - qualidade e forma;
+  - objetivo classificativo;
+  - rotação provável;
+  - lesões e suspensões quando a fonte pública devolve dados;
+  - descanso e viagem;
+  - mood interno/momento;
+  - encaixe tático;
+  - tendência para empate.
+- Cada fator mostra valor de -5 a +5, explicação e nível de confiança. Quando não há dados fiáveis de lesões/suspensões, o fator fica neutro em vez de inventar ausências.
+- As probabilidades finais e as cinco múltiplas já incorporam estes fatores automáticos.
 - As múltiplas não repetem o mesmo jogo, limitam a concentração por liga e mostram probabilidade combinada e retorno esperado.
 
 ## Aviso
