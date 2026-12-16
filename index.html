@@ -101,7 +101,7 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right}th:
 </main>
 
 <footer>
-  Fontes: AsianScore para jogos/odds 1X2 · ESPN para forma, classificação e disponibilidade quando disponível · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
+  Fontes: AsianScore para jogos/odds 1X2 · Arbworld/Betfair Exchange para Moneyway · ESPN para forma, classificação e disponibilidade quando disponível · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
   Mercados derivados são estimativas Poisson do modelo. Confirma sempre onzes, lesões, rotações e odds atuais. 18+
 </footer>
 </div>
@@ -111,7 +111,7 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right}th:
 const $=id=>document.getElementById(id);
 const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana"};
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],seed=Date.now()%100000;
-let contextData={standings:{},injuries:{},forms:{}},contextLoadedFor="";
+let contextData={standings:{},injuries:{},forms:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
 const leagueCodeByName={"Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","MLS":"usa.1"};
 
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -188,6 +188,11 @@ function marketsFor(m){
    list.push(mk("Golos",`Mais de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a>line)));
    list.push(mk("Golos",`Menos de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a<line)));
  });
+ const correctScores=[];
+ matrix.forEach((row,h)=>row.forEach((prob,a)=>{if(h<=5&&a<=5)correctScores.push({h,a,prob})}));
+ correctScores.sort((a,b)=>b.prob-a.prob).slice(0,8).forEach(cs=>{
+   list.push(mk("Resultado correto",`Resultado correto ${cs.h}-${cs.a}`,cs.prob));
+ });
  list.forEach(s=>{s.expectedHomeGoals=fit.lh;s.expectedAwayGoals=fit.la;s.score=Math.log(Math.max(.01,s.prob))+Math.max(-.15,Math.min(.15,s.edge))*2+(s.real?.08:0)});
  return list;
 }
@@ -249,6 +254,21 @@ async function loadContext(matches){
  });
  await Promise.allSettled(jobs);
 }
+
+function cleanTeamName(x){return norm(x).replace(/\b(fc|cf|sc|ac|afc|w|women|feminino)\b/g," ").replace(/\s+/g," ").trim()}
+function findMoneyway(m){
+ const home=cleanTeamName(m.home),away=cleanTeamName(m.away),date=String(m.kickoffAt).slice(0,10);
+ return (moneywayData.matches||[]).find(x=>{
+   const xh=cleanTeamName(x.home),xa=cleanTeamName(x.away);
+   const sameDate=String(x.date||"").slice(0,10)===date;
+   const homeMatch=xh===home||xh.includes(home)||home.includes(xh);
+   const awayMatch=xa===away||xa.includes(away)||away.includes(xa);
+   return sameDate&&homeMatch&&awayMatch;
+ })||null;
+}
+async function loadMoneyway(){
+ try{moneywayData=await fetchJson("moneyway.json")}catch(e){moneywayData={matches:[],updatedAt:null}}
+}
 function automaticFactors(m){
  if(m._factors&&m._contextSignature===contextLoadedFor)return m._factors;
  const code=leagueCode(m),base=fairProbabilities(m);
@@ -279,7 +299,17 @@ function automaticFactors(m){
    :(hs&&as&&hs.games&&as.games)?clamp((((hs.gf/hs.games)-(as.ga/as.games))-((as.gf/as.games)-(hs.ga/hs.games)))*1.2,-5,5):0;
  const drawRate=(homeRecord&&awayRecord)?((homeRecord.d/homeRecord.games)+(awayRecord.d/awayRecord.games))/2:.25;
  const draw=clamp((drawRate-.25)*14+(base?(.27-base[1])*5:0),-5,5);
+ const mw=findMoneyway(m);
+ let moneywayValue=0,moneywayDetail="Sem Moneyway correspondente na fonte; fator neutro.",moneywayConfidence="sem dados";
+ if(mw&&base){
+   const diffs=mw.shares.map((share,i)=>share-base[i]);
+   const liquidity=clamp(Math.log10(Math.max(10,mw.totalVolume))/5,0.25,1);
+   moneywayValue=clamp((diffs[0]-diffs[2])*10*liquidity,-5,5);
+   moneywayConfidence=mw.totalVolume>=10000?"alta":mw.totalVolume>=1000?"média":"baixa";
+   moneywayDetail=`Dinheiro matched Betfair: 1 ${pct(mw.shares[0])} · X ${pct(mw.shares[1])} · 2 ${pct(mw.shares[2])}; volume £${Math.round(mw.totalVolume).toLocaleString("pt-PT")}; diferença vs preço justo: 1 ${diffs[0]>=0?"+":""}${(diffs[0]*100).toFixed(1)} pp · X ${diffs[1]>=0?"+":""}${(diffs[1]*100).toFixed(1)} pp · 2 ${diffs[2]>=0?"+":""}${(diffs[2]*100).toFixed(1)} pp.`;
+ }
  const factors=[
+  {name:"Moneyway (dinheiro matched)",value:moneywayValue,weight:.07,confidence:moneywayConfidence,detail:moneywayDetail},
   {name:"Qualidade e forma",value:quality,weight:.18,confidence:(homeRecord||espn.homeForm)?"média/alta":"baixa",detail:`Registo ${m.homeRecord||espn.homeRecord||"—"} vs ${m.awayRecord||espn.awayRecord||"—"}; forma ${espn.homeForm||"—"} vs ${espn.awayForm||"—"}.`},
   {name:"Objetivo classificativo",value:objective,weight:.10,confidence:hs&&as?"alta":"média",detail:objectiveDetail},
   {name:"Rotação provável",value:rotation,weight:.09,confidence:(hh.nextDays!==null||ah.nextDays!==null)?"média":"baixa",detail:`Próximo jogo: casa ${hh.nextDays===null?"—":hh.nextDays.toFixed(1)+" dias"} · visitante ${ah.nextDays===null?"—":ah.nextDays.toFixed(1)+" dias"}${isCup?" · contexto de taça/europeu":""}.`},
@@ -302,7 +332,8 @@ function adjustedProbabilities(m){
 }
 
 async function loadData(){
- $("status").textContent="A carregar jogos e odds...";
+ $("status").textContent="A carregar jogos, odds e Moneyway...";
+ await loadMoneyway();
  const [scores,fair]=await Promise.allSettled([fetchJson("https://asianscore.com/api/scores"),fetchJson("https://tipsaudit.com/api/v1/predictions")]);
  if(scores.status!=="fulfilled"){$("status").textContent="Não consegui carregar os jogos. Tenta novamente daqui a pouco.";return}
  const fairList=fair.status==="fulfilled"&&Array.isArray(fair.value.predictions)?fair.value.predictions:[];
@@ -323,7 +354,7 @@ async function loadData(){
  const leagues=[...new Set(dayMatches().map(m=>m.leagueLabel))].sort((a,b)=>a.localeCompare(b,"pt"));
  selectedLeagues=new Set(leagues);
  selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway).map(m=>m.id));
- $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
+ $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · Moneyway: ${moneywayData.matches?.length||0} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
  renderLeagues();renderGames();
 }
 function dayMatches(){
@@ -398,14 +429,16 @@ async function analyseSelected(){
  const all=analysed.flatMap(x=>x.selections);
  const real=all.filter(s=>s.real).sort((a,b)=>b.edge-a.edge);
  const bestProb=[...all].filter(s=>s.prob>=.55&&s.odd>=1.25).sort((a,b)=>b.score-a.score);
- $("analysisIntro").innerHTML=`Analisei <strong>${matches.length} jogos</strong> e <strong>${all.length} seleções de mercado</strong>. Os fatores diferenciais foram calculados automaticamente a partir de forma/registo, classificação ESPN, calendário/descanso, próximo jogo, perfil de golos e tendência para empate; lesões só entram quando a fonte devolve dados. As probabilidades finais ajustam as odds sem margem e os restantes mercados são derivados por Poisson.`;
+ $("analysisIntro").innerHTML=`Analisei <strong>${matches.length} jogos</strong> e <strong>${all.length} seleções de mercado</strong>. Os fatores diferenciais foram calculados automaticamente a partir de forma/registo, classificação ESPN, calendário/descanso, próximo jogo, perfil de golos e tendência para empate; Moneyway entra quando há correspondência e volume matched; lesões só entram quando a fonte devolve dados. As probabilidades finais ajustam as odds sem margem e os restantes mercados são derivados por Poisson.`;
  $("analysisSummary").innerHTML=`<div class="summary">
    <div class="kpi"><small>Jogos analisados</small><strong>${matches.length}</strong></div>
    <div class="kpi"><small>Seleções avaliadas</small><strong>${all.length}</strong></div>
    <div class="kpi"><small>Ligas</small><strong>${new Set(matches.map(m=>m.leagueLabel)).size}</strong></div></div>`;
  const table=(title,rows)=>`<h3 style="margin-top:20px">${title}</h3><table><thead><tr><th>Seleção</th><th>Prob.</th><th>Odd</th><th>Valor</th></tr></thead><tbody>
    ${rows.slice(0,10).map(s=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)}</span></td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td><td class="${s.edge>=0?"pos":"neg"}">${s.edge>=0?"+":""}${pct(s.edge)}</td></tr>`).join("")}</tbody></table>`;
- $("topSelections").innerHTML=matches.length?table("Maior valor estimado nas odds reais 1X2",real)+table("Seleções mais fortes para múltiplas",bestProb):"<p>Seleciona pelo menos um jogo com odds.</p>";
+ const correct=[...all].filter(s=>s.market==="Resultado correto").sort((a,b)=>b.prob-a.prob);
+ const moneywayGames=matches.filter(m=>findMoneyway(m)).length;
+ $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e incluído automaticamente nos fatores.</p>`+table("Maior valor estimado nas odds reais 1X2",real)+table("Seleções mais fortes para múltiplas",bestProb)+table("Resultados corretos mais prováveis",correct):"<p>Seleciona pelo menos um jogo com odds.</p>";
  showTab("analysis");
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}

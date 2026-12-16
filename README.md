@@ -31,7 +31,10 @@ App web simples, em português, para analisar os jogos do dia e montar múltipla
   - descanso e viagem;
   - mood interno/momento;
   - encaixe tático;
-  - tendência para empate.
+  - tendência para empate;
+  - Moneyway: percentagem do dinheiro matched na Betfair Exchange em 1, X e 2, diferença face à probabilidade justa e volume total.
+- O Moneyway é atualizado automaticamente a cada 30 minutos por GitHub Actions para `moneyway.json`, a partir do snapshot público da Arbworld.
+- Probabilidades de resultado correto calculadas pela matriz Poisson, com os oito resultados mais prováveis por jogo.
 - Cada fator mostra valor de -5 a +5, explicação e nível de confiança. Quando não há dados fiáveis de lesões/suspensões, o fator fica neutro em vez de inventar ausências.
 - As probabilidades finais e as cinco múltiplas já incorporam estes fatores automáticos.
 - As múltiplas não repetem o mesmo jogo, limitam a concentração por liga e mostram probabilidade combinada e retorno esperado.
