@@ -570,11 +570,11 @@ async function buildMultiples(){
    .filter(s=>{
      if(s.market==="Resultado correto")return mode!=="normal"&&includeEstimated&&s.prob>=.06&&s.odd>=4&&s.odd<=18;
      if(s.market==="Possibilidade de empate")return mode!=="onlyCorrect"&&s.prob>=.20&&s.prob<=.45&&s.odd>=2.2&&s.odd<=5.5;
-     return mode!=="onlyCorrect"&&mode!=="onlyDraws"&&(s.real||includeEstimated)&&s.prob>=.38&&s.prob<=.88&&s.odd>=1.18&&s.odd<=3.6;
+     return mode!=="onlyCorrect"&&mode!=="onlyDraws"&&(s.real||includeEstimated)&&s.prob>=.30&&s.prob<=.90&&s.odd>=1.12&&s.odd<=4.5;
    })
    .sort((a,b)=>b.score-a.score);
  // no máximo 3 seleções por jogo no pool
- const perMatch={};pool=pool.filter(s=>{perMatch[s.matchId]=(perMatch[s.matchId]||0)+1;return perMatch[s.matchId]<=3}).slice(0,140);
+ const perMatch={};pool=pool.filter(s=>{perMatch[s.matchId]=(perMatch[s.matchId]||0)+1;return perMatch[s.matchId]<=4}).slice(0,220);
  const targets=mode==="onlyDraws"?[
    {name:"1 · Empates dupla",min:8,max:18,legs:[2,2]},
    {name:"2 · Empates tripla",min:25,max:60,legs:[3,3]},
@@ -588,11 +588,11 @@ async function buildMultiples(){
    {name:"4 · Resultado correto quádrupla",min:600,max:2500,legs:[4,4]},
    {name:"5 · Resultado correto longshot",min:2500,max:12000,legs:[4,5]}
  ]:[
-   {name:"1 · Segura",min:5,max:8,legs:[3,4]},
-   {name:"2 · Equilibrada",min:8,max:15,legs:[4,5]},
-   {name:"3 · Valor",min:15,max:25,legs:[4,6]},
-   {name:"4 · Agressiva",min:25,max:40,legs:[5,7]},
-   {name:"5 · Longshot controlada",min:40,max:50,legs:[5,8]}
+   {name:"1 · Segura",min:3,max:6,legs:[2,4]},
+   {name:"2 · Equilibrada",min:6,max:12,legs:[3,5]},
+   {name:"3 · Valor",min:12,max:20,legs:[3,6]},
+   {name:"4 · Agressiva",min:20,max:40,legs:[4,7]},
+   {name:"5 · Longshot controlada",min:40,max:50,legs:[4,8]}
  ];
  const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];
  for(const target of targets){
@@ -607,7 +607,7 @@ async function buildMultiples(){
        const matchKey=norm(s.match)+"|"+String(s.kickoff).slice(0,10);
        if(matches.has(s.matchId)||matches.has(matchKey)||usedMatchKeys.has(matchKey)||usedMatchKeys.has(s.matchId))continue;
        if(mode==="includeCorrect"&&s.market==="Resultado correto"&&legs.some(x=>x.market==="Resultado correto"))continue;
-       if((leagues[s.league]||0)>=2)continue;
+       if((leagues[s.league]||0)>=4)continue;
        if(total*s.odd>target.max)continue;
        legs.push(s);matches.add(s.matchId);matches.add(matchKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
        if(total>=target.min&&legs.length>=target.legs[0])break;
