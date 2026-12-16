@@ -128,7 +128,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
   <div class="card">
     <h2>5 múltiplas analisadas</h2>
     <p>Ordenadas da mais segura para a mais agressiva. Cada uma fica entre odd 5.00 e 50.00, sem repetir o mesmo jogo dentro da múltipla.</p>
-    <label>Tipo de múltiplas<select id="multipleMode"><option value="normal">Normais (sem resultado correto)</option><option value="includeCorrect" selected>Incluir resultados corretos</option><option value="onlyCorrect">Só resultados corretos</option></select></label><p class="note">Nos resultados corretos, a odd é estimada pelo modelo e deve ser confirmada na casa de apostas.</p><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
+    <label>Tipo de múltiplas<select id="multipleMode"><option value="normal">Normais (sem resultado correto)</option><option value="includeCorrect" selected>Incluir resultados corretos</option><option value="onlyCorrect">Só resultados corretos</option><option value="onlyDraws">Só empates</option></select></label><p class="note">Nos resultados corretos, a odd é estimada pelo modelo e deve ser confirmada na casa de apostas.</p><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
     <button class="primary" id="rebuildBtn" type="button">GERAR OUTRA COMBINAÇÃO</button>
   </div>
 </section>
@@ -214,6 +214,7 @@ function marketsFor(m){
   mk("1X2",`1 · ${m.home}`,fair[0],m.oddsHome),
   mk("1X2","X · Empate",fair[1],m.oddsDraw),
   mk("1X2",`2 · ${m.away}`,fair[2],m.oddsAway),
+  mk("Possibilidade de empate",`Empate possível · ${m.home} x ${m.away}`,fair[1],m.oddsDraw),
   mk("Dupla hipótese",`1X · ${m.home} ou empate`,fair[0]+fair[1]),
   mk("Dupla hipótese",`X2 · Empate ou ${m.away}`,fair[1]+fair[2]),
   mk("Dupla hipótese",`12 · ${m.home} ou ${m.away}`,fair[0]+fair[2]),
@@ -498,8 +499,9 @@ async function analyseSelected(){
  const table=(title,rows)=>`<h3 style="margin-top:20px">${title}</h3><table><thead><tr><th>Seleção</th><th>Prob.</th><th>Odd</th></tr></thead><tbody>
    ${rows.slice(0,10).map(s=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)}</span></td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td></tr>`).join("")}</tbody></table>`;
  const correct=[...all].filter(s=>s.market==="Resultado correto").sort((a,b)=>b.prob-a.prob);
+ const draws=[...all].filter(s=>s.market==="Possibilidade de empate").sort((a,b)=>b.prob-a.prob);
  const moneywayGames=matches.filter(m=>findMoneyway(m)).length;
- $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e incluído automaticamente nos fatores.</p>`+table("Seleções mais fortes pelo desempenho e contexto",bestProb)+table("Resultados corretos mais prováveis",correct):"<p>Seleciona pelo menos um jogo com odds.</p>";
+ $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e incluído automaticamente nos fatores.</p>`+table("Seleções mais fortes pelo desempenho e contexto",bestProb)+table("Maior possibilidade de empate",draws)+table("Resultados corretos mais prováveis",correct):"<p>Seleciona pelo menos um jogo com odds.</p>";
  showTab("analysis");
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
@@ -510,12 +512,19 @@ async function buildMultiples(){
  let pool=analysed.flatMap(x=>x.selections)
    .filter(s=>{
      if(s.market==="Resultado correto")return mode!=="normal"&&includeEstimated&&s.prob>=.06&&s.odd>=4&&s.odd<=18;
-     return mode!=="onlyCorrect"&&(s.real||includeEstimated)&&s.prob>=.38&&s.prob<=.88&&s.odd>=1.18&&s.odd<=3.6;
+     if(s.market==="Possibilidade de empate")return mode!=="onlyCorrect"&&s.prob>=.20&&s.prob<=.45&&s.odd>=2.2&&s.odd<=5.5;
+     return mode!=="onlyCorrect"&&mode!=="onlyDraws"&&(s.real||includeEstimated)&&s.prob>=.38&&s.prob<=.88&&s.odd>=1.18&&s.odd<=3.6;
    })
    .sort((a,b)=>b.score-a.score);
  // no máximo 3 seleções por jogo no pool
  const perMatch={};pool=pool.filter(s=>{perMatch[s.matchId]=(perMatch[s.matchId]||0)+1;return perMatch[s.matchId]<=3}).slice(0,140);
- const targets=mode==="onlyCorrect"?[
+ const targets=mode==="onlyDraws"?[
+   {name:"1 · Empates dupla",min:8,max:18,legs:[2,2]},
+   {name:"2 · Empates tripla",min:25,max:60,legs:[3,3]},
+   {name:"3 · Empates quádrupla",min:80,max:220,legs:[4,4]},
+   {name:"4 · Empates quíntupla",min:250,max:800,legs:[5,5]},
+   {name:"5 · Empates longshot",min:800,max:3000,legs:[5,6]}
+ ]:mode==="onlyCorrect"?[
    {name:"1 · Resultado correto dupla",min:25,max:90,legs:[2,2]},
    {name:"2 · Resultado correto tripla",min:90,max:250,legs:[3,3]},
    {name:"3 · Resultado correto tripla+",min:250,max:600,legs:[3,3]},
