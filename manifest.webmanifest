@@ -1,0 +1,16 @@
+{
+  "name": "JG Tips",
+  "short_name": "JG Tips",
+  "description": "Análise estatística desportiva, mercados, probabilidades e 5 múltiplas.",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f1e8",
+  "theme_color": "#101828",
+  "icons": [
+    {"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"},
+    {"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}

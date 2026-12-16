@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#f5f1e8">
+<meta name="theme-color" content="#101828">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JG Tips">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg">
 <meta name="description" content="JG Tips — jogos do dia, mercados, probabilidades e 5 múltiplas analisadas.">
 <title>JG Tips</title>
 <style>
@@ -129,7 +136,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
 
 <footer>
   Fontes: AsianScore para jogos/odds 1X2 · Arbworld/Betfair Exchange para Moneyway · ESPN para forma, classificação e disponibilidade quando disponível · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
-  Mercados derivados são estimativas Poisson do modelo. Confirma sempre onzes, lesões, rotações e odds atuais. 18+
+  Mercados derivados são estimativas Poisson do modelo. Confirma sempre onzes, lesões, rotações e odds atuais. 18+ · <a href="privacy.html">Privacidade</a>
 </footer>
 </div>
 
@@ -543,5 +550,5 @@ function labelDays(){
 labelDays();
 loadData();
 </script>
-</body>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script></body>
 </html>
