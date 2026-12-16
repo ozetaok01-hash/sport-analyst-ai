@@ -94,7 +94,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
     <p id="status" class="status">A carregar jogos e odds...</p>
     <div class="row">
       <label>Dia<select id="day"><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="day2">Depois de amanhã</option><option value="next">Próximos jogos</option></select></label>
-      <label>Pesquisar<input id="search" placeholder="Equipa ou liga"></label>
+      <label>Procurar qualquer jogo<input id="search" placeholder="Equipa, jogo ou liga — qualquer dia"></label>
     </div>
     <h3 style="margin-top:18px">Ligas</h3>
     <p class="note">Seleciona várias ligas. As <strong>ligas populares</strong> (⭐) aparecem sempre primeiro — incluindo a <strong>Liga Portugal</strong> — mesmo quando têm 0 jogos no dia escolhido. Depois podes desmarcar jogos individuais.</p>
@@ -521,7 +521,8 @@ function syncSelectedGames(){
 }
 function visibleMatches(){
  const q=norm($("search").value);
- return dayMatches().filter(m=>selectedLeagues.has(m.leagueLabel)&&(!q||norm(`${m.home} ${m.away} ${m.leagueLabel}`).includes(q)));
+ if(q)return allMatches.filter(m=>m.status!=="FT"&&norm(`${m.home} ${m.away} ${m.leagueLabel} ${m.league||""}`).includes(q)).slice(0,80);
+ return dayMatches().filter(m=>selectedLeagues.has(m.leagueLabel));
 }
 function renderGames(){
  const day=dayMatches(),visible=visibleMatches();
@@ -558,7 +559,7 @@ function renderGames(){
 }
 
 async function analyseSelected(){
- const matches=dayMatches().filter(m=>selectedGames.has(m.id)&&m.status!=="FT"&&fairProbabilities(m));
+ const matches=allMatches.filter(m=>selectedGames.has(m.id)&&m.status!=="FT"&&fairProbabilities(m));
  $("analysisIntro").textContent="A calcular automaticamente forma, objetivo, rotação, disponibilidade, descanso, mood, encaixe tático e tendência para empate...";
  showTab("analysis");
  await loadContext(matches);
