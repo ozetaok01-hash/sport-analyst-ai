@@ -34,7 +34,7 @@ button{font:inherit}.primary{width:100%;background:linear-gradient(135deg,var(--
 .secondary{background:rgba(255,255,255,.055);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:12px;cursor:pointer;font-weight:800;transition:.2s}.secondary:hover{border-color:rgba(53,224,161,.55);background:rgba(53,224,161,.08)}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chip{display:flex;gap:7px;align-items:center;background:rgba(255,255,255,.045);border:1px solid var(--border);border-radius:999px;padding:9px 12px;color:var(--text);cursor:pointer;font-size:13px;font-weight:700;transition:.2s}.chip:hover{transform:translateY(-1px);border-color:rgba(99,179,255,.55)}
-.chip input{width:auto;margin:0;accent-color:var(--green)}.chip:has(input:checked){border-color:rgba(53,224,161,.8);background:rgba(53,224,161,.13);color:#dcfff2}
+.chip.empty{opacity:.55}.chip input{width:auto;margin:0;accent-color:var(--green)}.chip:has(input:checked){border-color:rgba(53,224,161,.8);background:rgba(53,224,161,.13);color:#dcfff2}
 .status{color:var(--gold);font-weight:800}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
 .kpi{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025));border:1px solid var(--border);border-radius:18px;padding:16px}.kpi small{color:var(--muted);display:block;margin-bottom:4px}.kpi strong{font-size:30px;letter-spacing:-.04em}
 .league{margin-top:24px}.league-title{display:flex;justify-content:space-between;gap:10px;color:#fff;font-weight:950;margin-bottom:10px;font-size:17px}.league-title span:last-child{color:var(--muted);font-size:13px}
@@ -97,7 +97,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
       <label>Pesquisar<input id="search" placeholder="Equipa ou liga"></label>
     </div>
     <h3 style="margin-top:18px">Ligas</h3>
-    <p class="note">Seleciona várias ligas. Depois podes desmarcar jogos individuais.</p>
+    <p class="note">Seleciona várias ligas. As <strong>ligas populares</strong> (⭐) aparecem sempre primeiro — incluindo a <strong>Liga Portugal</strong> — mesmo quando têm 0 jogos no dia escolhido. Depois podes desmarcar jogos individuais.</p>
     <div id="leagueChips" class="chips"></div>
     <div class="actions">
       <button class="secondary" id="allLeagues" type="button">Selecionar todas</button>
@@ -128,7 +128,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
   <div class="card">
     <h2>5 múltiplas analisadas</h2>
     <p>Ordenadas da mais segura para a mais agressiva. Cada uma fica entre odd 5.00 e 50.00, sem repetir o mesmo jogo dentro da múltipla.</p>
-    <div id="multiplesList"><p>Ainda não foram geradas.</p></div>
+    <label>Tipo de múltiplas<select id="multipleMode"><option value="normal">Normais (sem resultado correto)</option><option value="includeCorrect" selected>Incluir resultados corretos</option><option value="onlyCorrect">Só resultados corretos</option></select></label><p class="note">Nos resultados corretos, a odd é estimada pelo modelo e deve ser confirmada na casa de apostas.</p><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
     <button class="primary" id="rebuildBtn" type="button">GERAR OUTRA COMBINAÇÃO</button>
   </div>
 </section>
@@ -143,10 +143,14 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana"};
+const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","por.2":"Liga Portugal 2","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","por.taca":"Taça de Portugal","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana","eng.2":"Championship","eng.3":"League One","eng.4":"League Two","esp.2":"Segunda Divisão espanhola","ita.2":"Serie B","ger.2":"2. Bundesliga","ger.3":"3. Liga alemã","bel.1":"Liga Belga","sui.1":"Liga Suíça","gre.1":"Liga Grega","aut.1":"Liga Austríaca","den.1":"Liga Dinamarquesa","nor.1":"Liga Norueguesa","swe.1":"Liga Sueca","pol.1":"Liga Polaca","cze.1":"Liga Checa","cze.2":"2.ª Liga Checa","cro.1":"Liga Croata","rou.1":"Liga Romena","hun.1":"Liga Húngara","aus.1":"A-League","arg.1":"Liga Argentina","arg.2":"2.ª Liga Argentina","mex.1":"Liga Mexicana","kor.1":"Liga Coreana"};
+const popularLeagues=["Liga Portugal","Premier League","La Liga","Serie A","Bundesliga","Ligue 1","Liga dos Campeões","Liga Europa","Liga Conferência","Championship","Eredivisie","Liga Belga","Super Lig turca","Premiership escocesa","Liga Saudita","Brasileirão","MLS","J-League"];
+function leagueRank(l){const i=popularLeagues.indexOf(l);return i<0?popularLeagues.length:i}
+function sortLeagues(a,b){return leagueRank(a)-leagueRank(b)||a.localeCompare(b,"pt")}
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],seed=Date.now()%100000;
 let contextData={standings:{},injuries:{},forms:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
-const leagueCodeByName={"Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","MLS":"usa.1"};
+const leagueCodeByName={"Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","Süper Lig":"tur.1","MLS":"usa.1","Championship":"eng.2","League One":"eng.3","League Two":"eng.4","Segunda Division":"esp.2","Serie B":"ita.2","2. Bundesliga":"ger.2","3. Liga":"ger.3","Jupiler Pro League":"bel.1","Swiss Super League":"sui.1","Greek Super League":"gre.1","Romania Liga I":"rou.1","Croatia HNL":"cro.1","Hungary NB I":"hun.1","Ekstraklasa":"pol.1","A-League":"aus.1","J1 League":"jpn.1","Primera A":"col.1","Primera Nacional":"arg.2","Czech FNL":"cze.2"};
+function canonicalLeague(name){const code=leagueCodeByName[name];return code&&leagueNames[code]?leagueNames[code]:name}
 
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function norm(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
@@ -380,13 +384,12 @@ async function loadData(){
  fairList.forEach(p=>{
    const key=`${norm(p.home)}|${norm(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`;
    if(existing.has(key)||!p.fair_odds)return;
-   allMatches.push({id:"tipsaudit-"+p.id,home:p.home,away:p.away,league:p.league,leagueCode:"",leagueLabel:p.league,
+   allMatches.push({id:"tipsaudit-"+p.id,home:p.home,away:p.away,league:p.league,leagueCode:leagueCodeByName[p.league]||"",leagueLabel:canonicalLeague(p.league),
      kickoffAt:p.kickoff_utc,status:"PRE",sport:"football",venue:"",oddsHome:p.fair_odds.home,oddsDraw:p.fair_odds.draw,
      oddsAway:p.fair_odds.away,oddsProvider:"TipsAudit · odd justa",fairOnly:true,fairProbabilities:p.fair_probabilities});
  });
  allMatches.sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt));
- const leagues=[...new Set(dayMatches().map(m=>m.leagueLabel))].sort((a,b)=>a.localeCompare(b,"pt"));
- selectedLeagues=new Set(leagues);
+ selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);
  selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway).map(m=>m.id));
  $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · Moneyway: ${moneywayData.matches?.length||0} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
  renderLeagues();renderGames();
@@ -401,8 +404,8 @@ function dayMatches(){
 }
 function renderLeagues(){
  const counts={};dayMatches().forEach(m=>counts[m.leagueLabel]=(counts[m.leagueLabel]||0)+1);
- const leagues=Object.keys(counts).sort((a,b)=>a.localeCompare(b,"pt"));
- $("leagueChips").innerHTML=leagues.map(l=>`<label class="chip"><input type="checkbox" data-league="${esc(l)}" ${selectedLeagues.has(l)?"checked":""}>${esc(l)} (${counts[l]})</label>`).join("");
+ const leagues=[...new Set([...popularLeagues,...Object.keys(counts)])].sort(sortLeagues);
+ $("leagueChips").innerHTML=leagues.map(l=>{const n=counts[l]||0,pop=popularLeagues.includes(l);return `<label class="chip${n?"":" empty"}" title="${pop?"Liga popular":"Liga"}${n?"":" — sem jogos no dia escolhido"}"><input type="checkbox" data-league="${esc(l)}" ${selectedLeagues.has(l)?"checked":""}>${pop?"⭐ ":""}${esc(l)} (${n})</label>`}).join("");
  document.querySelectorAll("[data-league]").forEach(cb=>cb.onchange=()=>{
    cb.checked?selectedLeagues.add(cb.dataset.league):selectedLeagues.delete(cb.dataset.league);
    syncSelectedGames();renderGames();
@@ -424,7 +427,7 @@ function renderGames(){
  $("kpiOdds").textContent=day.filter(m=>m.oddsHome&&m.oddsDraw&&m.oddsAway).length;
  $("kpiSelected").textContent=day.filter(m=>selectedGames.has(m.id)).length;
  const groups={};visible.forEach(m=>(groups[m.leagueLabel] ||= []).push(m));
- $("gamesList").innerHTML=Object.keys(groups).sort((a,b)=>a.localeCompare(b,"pt")).map(league=>`
+ $("gamesList").innerHTML=Object.keys(groups).sort(sortLeagues).map(league=>`
   <section class="league"><div class="league-title"><span>${esc(league)}</span><span>${groups[league].length} jogos</span></div>
   ${groups[league].map(m=>{
     const fair=adjustedProbabilities(m),markets=fair?marketsFor(m):[],factors=fair?automaticFactors(m):[];
@@ -479,12 +482,22 @@ function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 async function buildMultiples(){
  if(!analysed.length)await analyseSelected();
  const includeEstimated=$("includeEstimated").checked;
+ const mode=$("multipleMode")?$("multipleMode").value:"normal";
  let pool=analysed.flatMap(x=>x.selections)
-   .filter(s=>(s.real||includeEstimated)&&s.prob>=.38&&s.prob<=.88&&s.odd>=1.18&&s.odd<=3.6)
+   .filter(s=>{
+     if(s.market==="Resultado correto")return mode!=="normal"&&includeEstimated&&s.prob>=.06&&s.odd>=4&&s.odd<=18;
+     return mode!=="onlyCorrect"&&(s.real||includeEstimated)&&s.prob>=.38&&s.prob<=.88&&s.odd>=1.18&&s.odd<=3.6;
+   })
    .sort((a,b)=>b.score-a.score);
  // no máximo 3 seleções por jogo no pool
  const perMatch={};pool=pool.filter(s=>{perMatch[s.matchId]=(perMatch[s.matchId]||0)+1;return perMatch[s.matchId]<=3}).slice(0,140);
- const targets=[
+ const targets=mode==="onlyCorrect"?[
+   {name:"1 · Resultado correto dupla",min:25,max:90,legs:[2,2]},
+   {name:"2 · Resultado correto tripla",min:90,max:250,legs:[3,3]},
+   {name:"3 · Resultado correto tripla+",min:250,max:600,legs:[3,3]},
+   {name:"4 · Resultado correto quádrupla",min:600,max:2500,legs:[4,4]},
+   {name:"5 · Resultado correto longshot",min:2500,max:12000,legs:[4,5]}
+ ]:[
    {name:"1 · Segura",min:5,max:8,legs:[3,4]},
    {name:"2 · Equilibrada",min:8,max:15,legs:[4,5]},
    {name:"3 · Valor",min:15,max:25,legs:[4,6]},
@@ -502,6 +515,7 @@ async function buildMultiples(){
      let total=1,prob=1;
      for(const s of shuffled){
        if(matches.has(s.matchId))continue;
+       if(mode==="includeCorrect"&&s.market==="Resultado correto"&&legs.some(x=>x.market==="Resultado correto"))continue;
        if((leagues[s.league]||0)>=2)continue;
        if(total*s.odd>target.max)continue;
        legs.push(s);matches.add(s.matchId);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
@@ -523,19 +537,18 @@ async function buildMultiples(){
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span></div>
   <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} · ${s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
-  </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar múltiplas entre 5.00 e 50.00. Seleciona mais ligas ou jogos.</p>";
+  </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar estas múltiplas. Seleciona mais ligas ou jogos.</p>";
  if(results.length<5&&results.length>0)$("multiplesList").innerHTML+=`<p class="note">Só foi possível montar ${results.length} múltipla(s) com os jogos selecionados. Adiciona mais ligas/jogos para completar as cinco.</p>`;
  showTab("multiples");
 }
 
 $("day").onchange=()=>{
- const leagues=[...new Set(dayMatches().map(m=>m.leagueLabel))];
- selectedLeagues=new Set(leagues);
+ selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);
  selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway).map(m=>m.id));
  renderLeagues();renderGames();
 };
 $("search").oninput=renderGames;
-$("allLeagues").onclick=()=>{selectedLeagues=new Set(dayMatches().map(m=>m.leagueLabel));syncSelectedGames();renderLeagues();renderGames()};
+$("allLeagues").onclick=()=>{selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);syncSelectedGames();renderLeagues();renderGames()};
 $("noLeagues").onclick=()=>{selectedLeagues.clear();syncSelectedGames();renderLeagues();renderGames()};
 $("analyseBtn").onclick=analyseSelected;
 $("buildBtn").onclick=buildMultiples;
