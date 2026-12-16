@@ -54,6 +54,11 @@ th{color:var(--muted);font-weight:600}.pos{color:var(--green);font-weight:800}.n
 .progress div{height:100%;width:0;background:var(--green);transition:width .25s}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 ul{color:var(--muted);line-height:1.65;font-size:14px;padding-left:20px}
+.live-list{display:grid;gap:10px;margin-top:14px;max-height:560px;overflow:auto;padding-right:4px}
+.live-match{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:#0e1728;border:1px solid var(--border);border-radius:12px;padding:12px}
+.live-match b{display:block}.live-match span{color:var(--muted);font-size:13px;line-height:1.45}
+.oddsline{color:var(--green);font-weight:800;margin-top:4px}.source{font-size:12px;color:#8492a6}
+.statusline{color:var(--amber);font-size:14px}
 footer{margin:30px 0 8px;color:#8492a6;font-size:12px;text-align:center;line-height:1.6}
 @media(max-width:820px){.grid{grid-template-columns:1fr}.row,.row3,.checks{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}.kpis{grid-template-columns:1fr}}
 </style>
@@ -67,6 +72,39 @@ footer{margin:30px 0 8px;color:#8492a6;font-size:12px;text-align:center;line-hei
   </div>
   <div class="badge">Sem copiar palpites</div>
 </header>
+
+<section class="card" aria-labelledby="live-title">
+  <h2 id="live-title">Jogos reais e odds</h2>
+  <p>Dados carregados diretamente no navegador a partir de fontes públicas. As odds podem mudar e devem ser confirmadas na casa onde fores apostar.</p>
+  <p id="liveStatus" class="statusline">A preparar ligação aos dados...</p>
+  <div class="row3">
+    <label>Pesquisar equipa ou competição<input id="liveSearch" placeholder="Ex.: Benfica, Liverpool, Copa"></label>
+    <label>Período<select id="livePeriod"><option value="24h">Próximas 24 horas</option><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="all">Todos os próximos</option></select></label>
+    <label>Competição<select id="liveLeague"><option value="">Todas</option></select></label>
+  </div>
+  <label class="check" style="margin-top:12px"><input type="checkbox" id="onlyOdds" checked> Mostrar apenas jogos com odds 1X2</label>
+  <div class="actions">
+    <button class="primary" id="refreshLiveBtn" type="button" style="margin-top:0">ATUALIZAR JOGOS E ODDS</button>
+    <button class="secondary" id="clearLiveCacheBtn" type="button">Limpar cache</button>
+  </div>
+  <div id="liveMatches" class="live-list"><p class="muted">A carregar...</p></div>
+  <p class="source">Fontes: AsianScore (jogos e odds de mercado) · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> (odds justas sem margem, quando disponíveis).</p>
+
+  <h3>Fonte avançada opcional: The Odds API</h3>
+  <p>Se tiveres uma chave própria, podes consultar várias casas europeias/britânicas e usar automaticamente a melhor odd de cada resultado. A chave fica apenas no <em>localStorage</em> deste navegador e nunca é enviada para o GitHub.</p>
+  <div class="row3">
+    <label>Chave The Odds API<input id="oddsApiKey" type="password" autocomplete="off" placeholder="Cola a tua chave"></label>
+    <label>Competição<select id="oddsApiSport">
+      <option value="soccer_epl">Premier League</option><option value="soccer_spain_la_liga">La Liga</option>
+      <option value="soccer_italy_serie_a">Serie A</option><option value="soccer_germany_bundesliga">Bundesliga</option>
+      <option value="soccer_france_ligue_one">Ligue 1</option><option value="soccer_portugal_primeira_liga">Liga Portugal</option>
+      <option value="soccer_uefa_champs_league">Liga dos Campeões</option><option value="soccer_uefa_europa_league">Liga Europa</option>
+      <option value="soccer_uefa_europa_conference_league">Liga Conferência</option>
+    </select></label>
+    <label>&nbsp;<button class="secondary" id="oddsApiBtn" type="button" style="width:100%">Consultar melhores odds</button></label>
+  </div>
+  <div id="oddsApiMatches" class="live-list"></div>
+</section>
 
 <div class="grid">
 <section class="card" aria-labelledby="match-title">
@@ -290,6 +328,107 @@ $("exampleBtn").onclick=()=>{
 };
 $("resetBtn").onclick=()=>location.reload();
 buildFactors();renderLegs();renderHistory();
+
+const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS"};
+let liveMatches=[];
+function normName(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+function leagueLabel(m){return leagueNames[m.leagueCode]||m.leagueCode||m.league||"Futebol"}
+function fmtKickoff(iso){const d=new Date(iso);return isNaN(d)?iso:d.toLocaleString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
+async function fetchJson(url,options){const r=await fetch(url,options);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function loadLiveData(force=false){
+ const status=$("liveStatus"), box=$("liveMatches");
+ const cacheKey="sai_live_cache_v1";
+ if(!force){
+   try{const cached=JSON.parse(localStorage.getItem(cacheKey)||"null");
+     if(cached&&Date.now()-cached.savedAt<5*60*1000){liveMatches=cached.matches;status.textContent=`Dados em cache · atualizado às ${new Date(cached.savedAt).toLocaleTimeString("pt-PT")}`;populateLeagues();renderLiveMatches();return}
+   }catch(e){}
+ }
+ status.textContent="A ligar às fontes de jogos e odds...";box.innerHTML='<p class="muted">A carregar jogos reais...</p>';
+ const [scoresRes,fairRes]=await Promise.allSettled([
+   fetchJson("https://asianscore.com/api/scores"),
+   fetchJson("https://tipsaudit.com/api/v1/predictions")
+ ]);
+ if(scoresRes.status!=="fulfilled"){status.textContent="Não consegui carregar os jogos agora. Verifica a ligação e tenta atualizar.";box.innerHTML='<p class="muted">Fonte de jogos indisponível neste momento.</p>';return}
+ const fair=(fairRes.status==="fulfilled"&&Array.isArray(fairRes.value.predictions))?fairRes.value.predictions:[];
+ const fairMap=new Map();
+ fair.forEach(p=>fairMap.set(`${normName(p.home)}|${normName(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`,p));
+ const now=Date.now()-3*60*60*1000;
+ liveMatches=(scoresRes.value.matches||[])
+   .filter(m=>m.sport==="football"&&new Date(m.kickoffAt).getTime()>=now&&m.status!=="FT")
+   .map(m=>{
+     const f=fairMap.get(`${normName(m.home)}|${normName(m.away)}|${String(m.kickoffAt||"").slice(0,10)}`);
+     return {...m,leagueLabel:leagueLabel(m),fairOdds:f?f.fair_odds:null,fairProbabilities:f?f.fair_probabilities:null};
+   })
+   .sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt));
+ localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),matches:liveMatches}));
+ status.textContent=`Ligado · ${liveMatches.length} jogos próximos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}${fair.length?" · odds justas TipsAudit ligadas":""}`;
+ populateLeagues();renderLiveMatches();
+}
+function populateLeagues(){
+ const current=$("liveLeague").value;
+ const leagues=[...new Set(liveMatches.map(m=>m.leagueLabel))].sort((a,b)=>a.localeCompare(b,"pt"));
+ $("liveLeague").innerHTML='<option value="">Todas</option>'+leagues.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join("");
+ if(leagues.includes(current))$("liveLeague").value=current;
+}
+function inPeriod(m){
+ const d=new Date(m.kickoffAt),now=new Date(),period=$("livePeriod").value;
+ if(period==="24h")return d.getTime()<=now.getTime()+24*60*60*1000;
+ const start=new Date(now);start.setHours(0,0,0,0);
+ if(period==="today"){const end=new Date(start);end.setDate(end.getDate()+1);return d>=start&&d<end}
+ if(period==="tomorrow"){const s=new Date(start);s.setDate(s.getDate()+1);const e=new Date(s);e.setDate(e.getDate()+1);return d>=s&&d<e}
+ return true;
+}
+function renderLiveMatches(){
+ const q=normName($("liveSearch").value), league=$("liveLeague").value, onlyOdds=$("onlyOdds").checked;
+ const list=liveMatches.filter(m=>inPeriod(m)&&(!league||m.leagueLabel===league)&&(!onlyOdds||(m.oddsHome&&m.oddsDraw&&m.oddsAway))&&(!q||normName(`${m.home} ${m.away} ${m.leagueLabel}`).includes(q))).slice(0,80);
+ $("liveMatches").innerHTML=list.length?list.map(m=>{
+   const idx=liveMatches.indexOf(m);
+   const odds=(m.oddsHome&&m.oddsDraw&&m.oddsAway)?`1 ${Number(m.oddsHome).toFixed(2)} · X ${Number(m.oddsDraw).toFixed(2)} · 2 ${Number(m.oddsAway).toFixed(2)}`:"Sem odds 1X2 nesta fonte";
+   const fair=m.fairOdds?`<br><span>Odd justa sem margem: 1 ${m.fairOdds.home.toFixed(2)} · X ${m.fairOdds.draw.toFixed(2)} · 2 ${m.fairOdds.away.toFixed(2)} · Data: TipsAudit</span>`:"";
+   return `<div class="live-match"><div><b>${esc(m.home)} x ${esc(m.away)}</b><span>${esc(m.leagueLabel)} · ${fmtKickoff(m.kickoffAt)} · ${esc(m.status||"")}${m.venue?" · "+esc(m.venue):""}</span><div class="oddsline">${odds}</div><span>${m.oddsProvider?"Fonte das odds: "+esc(m.oddsProvider):""}</span>${fair}</div><button class="secondary" data-use-live="${idx}" type="button">Usar na análise</button></div>`;
+ }).join(""):'<p class="muted">Nenhum jogo corresponde aos filtros.</p>';
+ document.querySelectorAll("[data-use-live]").forEach(btn=>btn.onclick=()=>useLiveMatch(liveMatches[Number(btn.dataset.useLive)]));
+}
+function useLiveMatch(m){
+ if(!m)return;
+ $("competition").value=m.leagueLabel;$("home").value=m.home;$("away").value=m.away;
+ if(m.oddsHome&&m.oddsDraw&&m.oddsAway){$("odd1").value=Number(m.oddsHome).toFixed(2);$("oddx").value=Number(m.oddsDraw).toFixed(2);$("odd2").value=Number(m.oddsAway).toFixed(2)}
+ $("notes").value=`Jogo carregado de fonte real (${m.oddsProvider||"AsianScore"}), início ${fmtKickoff(m.kickoffAt)}. Confirmar onzes, lesões, rotação e odd atual antes de decidir.`;
+ document.querySelector('[aria-labelledby="match-title"]').scrollIntoView({behavior:"smooth",block:"start"});
+ if(m.oddsHome&&m.oddsDraw&&m.oddsAway)analyse();
+}
+async function loadOddsApi(){
+ const key=$("oddsApiKey").value.trim(), sport=$("oddsApiSport").value, box=$("oddsApiMatches");
+ if(!key){alert("Cola primeiro a tua chave da The Odds API.");return}
+ localStorage.setItem("sai_odds_api_key",key);
+ box.innerHTML='<p class="muted">A consultar casas europeias e britânicas...</p>';
+ try{
+   const url=`https://api.the-odds-api.com/v4/sports/${encodeURIComponent(sport)}/odds?regions=eu,uk&markets=h2h&oddsFormat=decimal&dateFormat=iso`;
+   const events=await fetchJson(url,{headers:{"x-api-key":key}});
+   const rows=events.map(ev=>{
+     const best={};
+     (ev.bookmakers||[]).forEach(book=>(book.markets||[]).filter(m=>m.key==="h2h").forEach(market=>(market.outcomes||[]).forEach(o=>{
+       if(!best[o.name]||o.price>best[o.name].price)best[o.name]={price:o.price,book:book.title};
+     })));
+     return {ev,best};
+   }).filter(x=>x.best[x.ev.home_team]&&x.best[x.ev.away_team]);
+   box.innerHTML=rows.length?rows.map(({ev,best},i)=>{
+     const draw=best.Draw?` · X ${best.Draw.price.toFixed(2)} (${esc(best.Draw.book)})`:"";
+     return `<div class="live-match"><div><b>${esc(ev.home_team)} x ${esc(ev.away_team)}</b><span>${esc(ev.sport_title||sport)} · ${fmtKickoff(ev.commence_time)}</span><div class="oddsline">1 ${best[ev.home_team].price.toFixed(2)} (${esc(best[ev.home_team].book)})${draw} · 2 ${best[ev.away_team].price.toFixed(2)} (${esc(best[ev.away_team].book)})</div></div><button class="secondary" data-use-oddsapi="${i}" type="button">Usar melhores odds</button></div>`;
+   }).join(""):'<p class="muted">Sem jogos com odds H2H nesta competição/região.</p>';
+   document.querySelectorAll("[data-use-oddsapi]").forEach(btn=>btn.onclick=()=>{
+     const {ev,best}=rows[Number(btn.dataset.useOddsapi)];
+     useLiveMatch({leagueLabel:ev.sport_title||sport,home:ev.home_team,away:ev.away_team,kickoffAt:ev.commence_time,oddsHome:best[ev.home_team].price,oddsDraw:best.Draw?best.Draw.price:null,oddsAway:best[ev.away_team].price,oddsProvider:"The Odds API · melhor odd por resultado"});
+   });
+ }catch(e){box.innerHTML=`<p class="muted">Não consegui consultar a The Odds API (${esc(e.message)}). Verifica a chave, a quota e a competição.</p>`}
+}
+$("refreshLiveBtn").onclick=()=>loadLiveData(true);
+$("clearLiveCacheBtn").onclick=()=>{localStorage.removeItem("sai_live_cache_v1");loadLiveData(true)};
+["liveSearch","livePeriod","liveLeague","onlyOdds"].forEach(id=>$(id).addEventListener("input",renderLiveMatches));
+$("oddsApiBtn").onclick=loadOddsApi;
+$("oddsApiKey").value=localStorage.getItem("sai_odds_api_key")||"";
+loadLiveData(false);
+
 </script>
 </body>
 </html>
