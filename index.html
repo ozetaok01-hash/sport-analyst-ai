@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#070b14">
+<meta name="theme-color" content="#f5f1e8">
 <meta name="description" content="JG Tips — jogos do dia, mercados, probabilidades e 5 múltiplas analisadas.">
 <title>JG Tips</title>
 <style>
@@ -45,6 +45,26 @@ th,td{padding:9px 6px;border-bottom:1px solid var(--border);text-align:right}th:
 .check input{width:auto;margin:3px 0 0;accent-color:var(--green)}footer{color:#8492a6;font-size:12px;text-align:center;line-height:1.7;margin:30px auto 8px;max-width:900px}footer a{color:var(--blue)}
 @media(max-width:720px){body{padding:12px}header{padding:24px 20px;border-radius:24px}.brand{align-items:flex-start}.logo{width:54px;height:54px;flex-basis:54px;border-radius:17px;font-size:21px}.sub{font-size:15px}.row,.row3{grid-template-columns:1fr}.summary{grid-template-columns:repeat(3,1fr);gap:8px}.kpi{padding:12px}.kpi strong{font-size:23px}.tabs{top:8px}.tabs button{font-size:13px;padding:13px 4px}.card{padding:19px;border-radius:21px}.game-head{flex-direction:column}.pick{white-space:normal}.multiple-head{flex-direction:column}.bigodd{font-size:30px}}
 @media(max-width:460px){.summary{grid-template-columns:1fr}.odds{gap:7px}.odd{padding:10px 6px}.odd b{font-size:18px}.actions{grid-template-columns:1fr}}
+
+/* JG Tips — identidade clara */
+:root{--bg:#f5f1e8;--panel:#ffffff;--panel2:#fbfaf7;--border:#e4ddd0;--green:#ff5a1f;--gold:#b7791f;--red:#d92d20;--blue:#175cd3;--text:#101828;--muted:#667085;--shadow:0 18px 45px rgba(16,24,40,.10)}
+body{background:radial-gradient(760px 420px at 8% -8%,rgba(255,90,31,.16),transparent 60%),radial-gradient(720px 420px at 96% 0,rgba(23,92,211,.12),transparent 58%),linear-gradient(180deg,#fbf8f1,#f5f1e8 55%,#efe8da);color:var(--text)}
+body:before{background-image:linear-gradient(rgba(16,24,40,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(16,24,40,.035) 1px,transparent 1px)}
+header{background:linear-gradient(120deg,#101828 0%,#172b4d 58%,#7a2e0e 130%);border-color:rgba(255,255,255,.12);color:#fff;box-shadow:0 26px 60px rgba(16,24,40,.24)}
+header:after{color:rgba(255,255,255,.07)}.logo{background:linear-gradient(145deg,#ff7a18,#ff3d00);color:#fff;box-shadow:0 16px 36px rgba(255,90,31,.35)}
+.eyebrow{color:#ffb020}.sub{color:#e6edf7}.badge{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.18);color:#fff}.badge b{color:#ffb020}
+.tabs{background:rgba(255,255,255,.88);border-color:var(--border);box-shadow:0 14px 36px rgba(16,24,40,.12)}.tabs button{color:#475467}.tabs button:hover{color:#101828;background:#fff4e8}.tabs button.active{background:linear-gradient(135deg,#ff6a00,#ff3d00);color:#fff;box-shadow:0 12px 28px rgba(255,90,31,.28)}
+.card{background:rgba(255,255,255,.94);border-color:var(--border);box-shadow:var(--shadow);backdrop-filter:none}
+input,select{background:#fff;border-color:#d0d5dd;color:var(--text)}input:focus,select:focus{border-color:#ff6a00;box-shadow:0 0 0 4px rgba(255,106,0,.13)}
+.primary{background:linear-gradient(135deg,#ff6a00,#ff3d00);color:#fff;box-shadow:0 16px 34px rgba(255,90,31,.28)}
+.secondary{background:#fff;color:#101828;border-color:#d0d5dd}.secondary:hover{border-color:#ff6a00;background:#fff4e8}
+.chip{background:#fff;border-color:#d0d5dd;color:#101828}.chip:hover{border-color:#ff6a00}.chip input{accent-color:#ff5a1f}.chip:has(input:checked){border-color:#ff5a1f;background:#fff1e6;color:#7a2e0e}
+.status{color:#b54708}.kpi{background:linear-gradient(180deg,#fff,#fbf7ef);border-color:var(--border)}.kpi strong{color:#101828}
+.league-title{color:#101828}.game{background:#fff;border-color:var(--border);box-shadow:0 8px 24px rgba(16,24,40,.05)}.game:hover{border-color:#ffb020}
+.pick input{accent-color:#ff5a1f}.odd{background:#f8f6f1;border-color:var(--border)}.odd span{color:#c2410c}
+summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
+.multiple{background:#fff;border-color:var(--border);box-shadow:0 10px 28px rgba(16,24,40,.06)}.multiple:before{background:linear-gradient(#ff6a00,#ffb020)}.bigodd{color:#e04e00}
+.check{background:#fbfaf7;border-color:var(--border)}.check input{accent-color:#ff5a1f}footer{color:#667085}footer a{color:#175cd3}
 </style>
 </head>
 <body><div class="wrap">
