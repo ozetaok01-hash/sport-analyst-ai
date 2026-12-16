@@ -1,4 +1,4 @@
-# SPORT ANALYST AI
+# JG Tips
 
 App web simples, em português, para analisar os jogos do dia e montar múltiplas.
 
