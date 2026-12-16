@@ -4,431 +4,355 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0b1220">
-<meta name="description" content="SPORT ANALYST AI — análise desportiva independente, probabilidades próprias e construção de múltiplas.">
+<meta name="description" content="SPORT ANALYST AI — jogos do dia, mercados, probabilidades e 5 múltiplas analisadas.">
 <title>SPORT ANALYST AI</title>
 <style>
-:root{
-  --bg:#0b1220;--panel:#141f33;--panel2:#101a2c;--border:#2b3b57;
-  --green:#55d6a0;--amber:#ffc76b;--red:#ff7a7a;--blue:#7cc4ff;
-  --text:#f4f7fb;--muted:#aab6c8;--radius:16px;
-}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#17365c 0,transparent 60%),var(--bg);color:var(--text);font-family:Inter,Arial,sans-serif;padding:20px}
-.wrap{max-width:1120px;margin:auto}
-header{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;padding:18px 0;border-bottom:1px solid var(--border)}
-h1{margin:0;color:var(--green);letter-spacing:1px;font-size:clamp(26px,5vw,42px)}
-.subtitle,.muted{color:var(--muted)} .subtitle{margin:6px 0 0}
-.badge{border:1px solid var(--border);border-radius:999px;padding:8px 12px;color:var(--amber);white-space:nowrap;font-size:13px}
-.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:18px}
-.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-top:18px}
-.grid .card{margin-top:0}
-h2{margin:0 0 8px;font-size:19px} h3{margin:18px 0 8px;font-size:15px;color:var(--blue)}
-p{color:var(--muted);line-height:1.6;font-size:14px}
-label{display:block;font-size:13px;color:var(--muted);margin-top:12px}
-input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:#0b1220;color:var(--text);margin-top:6px;font:inherit}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-button{border:0;border-radius:10px;padding:13px 14px;font-weight:700;cursor:pointer;font:inherit}
-.primary{width:100%;background:var(--green);color:#102018;margin-top:16px}
-.secondary{background:#223453;color:var(--text);border:1px solid var(--border)}
-.danger{background:#3a2230;color:#ffb4b4;border:1px solid #6b3448}
-button:active{transform:translateY(1px)} button:disabled{opacity:.45;cursor:not-allowed}
-.factor{padding:10px 0;border-bottom:1px solid rgba(43,59,87,.65)}
-.factor-head{display:flex;justify-content:space-between;gap:12px;font-size:14px}
-.factor small{color:var(--muted);display:block;margin-top:3px;line-height:1.4}
-.factor output{color:var(--green);font-weight:800;min-width:34px;text-align:right}
-input[type=range]{padding:0;accent-color:var(--green)}
-.scale{display:flex;justify-content:space-between;color:#7f8da3;font-size:11px}
-.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.check{display:flex;gap:9px;align-items:flex-start;background:#0e1728;border:1px solid var(--border);border-radius:10px;padding:10px;color:var(--muted);font-size:13px;line-height:1.35}
-.check input{width:auto;margin:2px 0 0;accent-color:var(--green)}
-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
-th,td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:right}th:first-child,td:first-child{text-align:left}
-th{color:var(--muted);font-weight:600}.pos{color:var(--green);font-weight:800}.neg{color:var(--red)}
-.verdict{border-radius:12px;padding:14px;margin-top:14px;background:#0e2a22;border:1px solid #245c47;line-height:1.55}
-.verdict.warn{background:#2c2514;border-color:#6b5724}.verdict.bad{background:#2c1820;border-color:#6b3448}
-.leg{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
-.leg b{display:block}.leg span{color:var(--muted);font-size:13px}.leg button{padding:7px 10px}
-.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
-.kpi{background:#0e1728;border:1px solid var(--border);border-radius:12px;padding:12px}.kpi small{color:var(--muted);display:block}.kpi strong{font-size:20px}
-.progress{height:10px;background:#0b1220;border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-top:8px}
-.progress div{height:100%;width:0;background:var(--green);transition:width .25s}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-ul{color:var(--muted);line-height:1.65;font-size:14px;padding-left:20px}
-.live-list{display:grid;gap:10px;margin-top:14px;max-height:560px;overflow:auto;padding-right:4px}
-.live-match{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:#0e1728;border:1px solid var(--border);border-radius:12px;padding:12px}
-.live-match b{display:block}.live-match span{color:var(--muted);font-size:13px;line-height:1.45}
-.oddsline{color:var(--green);font-weight:800;margin-top:4px}.source{font-size:12px;color:#8492a6}
-.statusline{color:var(--amber);font-size:14px}
-footer{margin:30px 0 8px;color:#8492a6;font-size:12px;text-align:center;line-height:1.6}
-@media(max-width:820px){.grid{grid-template-columns:1fr}.row,.row3,.checks{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}.kpis{grid-template-columns:1fr}}
+:root{--bg:#0b1220;--panel:#141f33;--panel2:#0e1728;--border:#2b3b57;--green:#55d6a0;--amber:#ffc76b;--red:#ff7a7a;--blue:#7cc4ff;--text:#f4f7fb;--muted:#aab6c8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Arial,sans-serif;padding:16px}
+.wrap{max-width:1080px;margin:auto}header{padding:10px 0 16px;border-bottom:1px solid var(--border)}
+h1{margin:0;color:var(--green);font-size:clamp(28px,6vw,44px);letter-spacing:.5px}.sub{color:var(--muted);margin:6px 0 0;line-height:1.5}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:16px 0;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.tabs button{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:12px;padding:13px 8px;font-weight:800;cursor:pointer}
+.tabs button.active{background:var(--green);color:#102018;border-color:var(--green)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;margin:14px 0}
+h2{margin:0 0 8px;font-size:21px}h3{margin:0 0 6px;font-size:17px}p{color:var(--muted);line-height:1.55}
+label{font-size:13px;color:var(--muted)}input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);margin-top:6px;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+button{font:inherit}.primary{width:100%;background:var(--green);color:#102018;border:0;border-radius:12px;padding:15px;font-weight:900;cursor:pointer;margin-top:12px}
+.secondary{background:#223453;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:11px;cursor:pointer;font-weight:700}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chip{display:flex;gap:7px;align-items:center;background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:8px 11px;color:var(--text);cursor:pointer;font-size:13px}
+.chip input{width:auto;margin:0;accent-color:var(--green)}.chip:has(input:checked){border-color:var(--green);background:#123528}
+.status{color:var(--amber);font-weight:700}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px}.kpi small{color:var(--muted);display:block}.kpi strong{font-size:22px}
+.league{margin-top:18px}.league-title{display:flex;justify-content:space-between;gap:10px;color:var(--blue);font-weight:900;margin-bottom:8px}
+.game{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:13px;margin:9px 0}
+.game-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.teams{font-weight:900;font-size:16px;line-height:1.35}
+.meta{color:var(--muted);font-size:13px;margin-top:3px}.pick{display:flex;gap:7px;align-items:center;color:var(--muted);white-space:nowrap}.pick input{width:auto;margin:0;accent-color:var(--green)}
+.odds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px}.odd{background:#16243c;border:1px solid var(--border);border-radius:11px;padding:9px;text-align:center}
+.odd small{color:var(--muted);display:block}.odd b{font-size:18px}.odd span{display:block;color:var(--green);font-size:12px;margin-top:2px}
+details{margin-top:11px}summary{cursor:pointer;color:var(--blue);font-weight:800}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--muted)}
+.pos{color:var(--green);font-weight:800}.neg{color:var(--red)}.tag{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:2px 7px;font-size:11px;color:var(--muted)}
+.multiple{border:1px solid var(--border);background:var(--panel2);border-radius:16px;padding:15px;margin:12px 0}.multiple-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.bigodd{color:var(--green);font-size:28px;font-weight:950}.leg{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}.leg span{color:var(--muted);font-size:13px;display:block;margin-top:2px}
+.hidden{display:none!important}.note{font-size:13px}.check{display:flex;gap:9px;align-items:flex-start;background:var(--panel2);border:1px solid var(--border);border-radius:11px;padding:11px;margin-top:10px;color:var(--muted)}
+.check input{width:auto;margin:2px 0 0;accent-color:var(--green)}footer{color:#8492a6;font-size:12px;text-align:center;line-height:1.6;margin:28px 0 8px}
+@media(max-width:720px){body{padding:12px}.row,.row3,.summary{grid-template-columns:1fr}.tabs button{font-size:13px}.game-head{flex-direction:column}.pick{white-space:normal}}
 </style>
 </head>
-<body>
-<div class="wrap">
+<body><div class="wrap">
 <header>
-  <div>
-    <h1>SPORT ANALYST AI</h1>
-    <p class="subtitle">Análise própria · probabilidades · cenários · múltiplas</p>
-  </div>
-  <div class="badge">Sem copiar palpites</div>
+  <h1>SPORT ANALYST AI</h1>
+  <p class="sub">Escolhe as ligas e jogos do dia. Eu analiso os mercados e monto <strong>5 múltiplas</strong> entre odd <strong>5.00 e 50.00</strong>.</p>
 </header>
 
-<section class="card" aria-labelledby="live-title">
-  <h2 id="live-title">Jogos reais e odds</h2>
-  <p>Dados carregados diretamente no navegador a partir de fontes públicas. As odds podem mudar e devem ser confirmadas na casa onde fores apostar.</p>
-  <p id="liveStatus" class="statusline">A preparar ligação aos dados...</p>
-  <div class="row3">
-    <label>Pesquisar equipa ou competição<input id="liveSearch" placeholder="Ex.: Benfica, Liverpool, Copa"></label>
-    <label>Período<select id="livePeriod"><option value="24h">Próximas 24 horas</option><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="all">Todos os próximos</option></select></label>
-    <label>Competição<select id="liveLeague"><option value="">Todas</option></select></label>
-  </div>
-  <label class="check" style="margin-top:12px"><input type="checkbox" id="onlyOdds" checked> Mostrar apenas jogos com odds 1X2</label>
-  <div class="actions">
-    <button class="primary" id="refreshLiveBtn" type="button" style="margin-top:0">ATUALIZAR JOGOS E ODDS</button>
-    <button class="secondary" id="clearLiveCacheBtn" type="button">Limpar cache</button>
-  </div>
-  <div id="liveMatches" class="live-list"><p class="muted">A carregar...</p></div>
-  <p class="source">Fontes: AsianScore (jogos e odds de mercado) · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> (odds justas sem margem, quando disponíveis).</p>
+<nav class="tabs" aria-label="Secções">
+  <button class="active" data-tab="games" type="button">1 · Jogos</button>
+  <button data-tab="analysis" type="button">2 · Análise</button>
+  <button data-tab="multiples" type="button">3 · 5 Múltiplas</button>
+</nav>
 
-  <h3>Fonte avançada opcional: The Odds API</h3>
-  <p>Se tiveres uma chave própria, podes consultar várias casas europeias/britânicas e usar automaticamente a melhor odd de cada resultado. A chave fica apenas no <em>localStorage</em> deste navegador e nunca é enviada para o GitHub.</p>
-  <div class="row3">
-    <label>Chave The Odds API<input id="oddsApiKey" type="password" autocomplete="off" placeholder="Cola a tua chave"></label>
-    <label>Competição<select id="oddsApiSport">
-      <option value="soccer_epl">Premier League</option><option value="soccer_spain_la_liga">La Liga</option>
-      <option value="soccer_italy_serie_a">Serie A</option><option value="soccer_germany_bundesliga">Bundesliga</option>
-      <option value="soccer_france_ligue_one">Ligue 1</option><option value="soccer_portugal_primeira_liga">Liga Portugal</option>
-      <option value="soccer_uefa_champs_league">Liga dos Campeões</option><option value="soccer_uefa_europa_league">Liga Europa</option>
-      <option value="soccer_uefa_europa_conference_league">Liga Conferência</option>
-    </select></label>
-    <label>&nbsp;<button class="secondary" id="oddsApiBtn" type="button" style="width:100%">Consultar melhores odds</button></label>
+<main>
+<section id="tab-games">
+  <div class="card">
+    <h2>Jogos disponíveis</h2>
+    <p id="status" class="status">A carregar jogos e odds...</p>
+    <div class="row">
+      <label>Dia<select id="day"><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="next">Próximos jogos</option></select></label>
+      <label>Pesquisar<input id="search" placeholder="Equipa ou liga"></label>
+    </div>
+    <h3 style="margin-top:18px">Ligas</h3>
+    <p class="note">Seleciona várias ligas. Depois podes desmarcar jogos individuais.</p>
+    <div id="leagueChips" class="chips"></div>
+    <div class="actions">
+      <button class="secondary" id="allLeagues" type="button">Selecionar todas</button>
+      <button class="secondary" id="noLeagues" type="button">Limpar ligas</button>
+    </div>
+    <div class="summary">
+      <div class="kpi"><small>Jogos no dia</small><strong id="kpiGames">0</strong></div>
+      <div class="kpi"><small>Com odds</small><strong id="kpiOdds">0</strong></div>
+      <div class="kpi"><small>Selecionados</small><strong id="kpiSelected">0</strong></div>
+    </div>
+    <button class="primary" id="analyseBtn" type="button">ANALISAR JOGOS SELECIONADOS</button>
   </div>
-  <div id="oddsApiMatches" class="live-list"></div>
+  <div id="gamesList"></div>
 </section>
 
-<div class="grid">
-<section class="card" aria-labelledby="match-title">
-  <h2 id="match-title">1. Jogo e mercado</h2>
-  <p>Introduz as odds 1X2 da tua casa. O motor retira aproximadamente a margem e depois ajusta as probabilidades com os fatores que avaliares.</p>
-  <label>Competição<input id="competition" placeholder="Ex.: Liga Conferência"></label>
-  <div class="row">
-    <label>Equipa da casa<input id="home" placeholder="Ex.: Estrela Vermelha"></label>
-    <label>Equipa visitante<input id="away" placeholder="Ex.: Trabzonspor"></label>
-  </div>
-  <div class="row3">
-    <label>Odd 1<input id="odd1" type="number" min="1.01" step="0.01" inputmode="decimal" placeholder="2.35"></label>
-    <label>Odd X<input id="oddx" type="number" min="1.01" step="0.01" inputmode="decimal" placeholder="3.30"></label>
-    <label>Odd 2<input id="odd2" type="number" min="1.01" step="0.01" inputmode="decimal" placeholder="2.70"></label>
-  </div>
-
-  <h3>2. Fatores diferenciais</h3>
-  <p>Positivo favorece a equipa da casa; negativo favorece a visitante. Usa 0 quando não houver evidência suficiente.</p>
-  <div id="factors"></div>
-
-  <h3>3. Cenários especiais</h3>
-  <div class="checks" id="scenarios">
-    <label class="check"><input type="checkbox" id="drawSuitsBoth"> O empate serve às duas equipas</label>
-    <label class="check"><input type="checkbox" id="homeMustWin"> A equipa da casa tem de vencer</label>
-    <label class="check"><input type="checkbox" id="awayMustWin"> A visitante tem de vencer</label>
-    <label class="check"><input type="checkbox" id="homeQualified"> Casa já apurada / pode gerir</label>
-    <label class="check"><input type="checkbox" id="awayQualified"> Visitante já apurada / pode gerir</label>
-    <label class="check"><input type="checkbox" id="livePermutations"> Permutações ao vivo podem mudar incentivos</label>
-    <label class="check"><input type="checkbox" id="badConditions"> Chuva, vento ou relvado pesado</label>
-    <label class="check"><input type="checkbox" id="confirmedLineups"> Onzes oficiais confirmados</label>
-  </div>
-
-  <label>Notas da análise<textarea id="notes" rows="3" placeholder="Lesões, rotação, próximo jogo, ambiente interno, encaixe tático..."></textarea></label>
-  <button class="primary" id="analyseBtn">ANALISAR COM O MEU MODELO</button>
-  <div class="actions">
-    <button class="secondary" id="exampleBtn" type="button">Carregar exemplo</button>
-    <button class="secondary" id="resetBtn" type="button">Limpar jogo</button>
+<section id="tab-analysis" class="hidden">
+  <div class="card">
+    <h2>Análise detalhada</h2>
+    <p id="analysisIntro">Primeiro escolhe os jogos e prime “Analisar jogos selecionados”.</p>
+    <div id="analysisSummary"></div>
+    <div id="topSelections"></div>
+    <label class="check"><input type="checkbox" id="includeEstimated" checked><span>Incluir mercados estimados pelo modelo (dupla hipótese, ambas marcam, golos e empate anula). As odds 1X2 são reais da fonte; as outras são odds justas estimadas e devem ser confirmadas na casa.</span></label>
+    <button class="primary" id="buildBtn" type="button">MONTAR AS 5 MÚLTIPLAS</button>
   </div>
 </section>
 
-<section class="card" aria-labelledby="result-title">
-  <h2 id="result-title">Resultado da análise</h2>
-  <div id="emptyResult"><p>Preenche um jogo e prime “Analisar”. Vais ver probabilidade do mercado, probabilidade própria, odd justa e valor estimado.</p></div>
-  <div id="result" hidden>
-    <table>
-      <thead><tr><th>Resultado</th><th>Mercado</th><th>Minha prob.</th><th>Odd justa</th><th>Valor</th></tr></thead>
-      <tbody id="resultBody"></tbody>
-    </table>
-    <div id="verdict" class="verdict"></div>
-    <label>Adicionar à múltipla
-      <select id="selectionOutcome">
-        <option value="0">Vitória da casa (1)</option>
-        <option value="1">Empate (X)</option>
-        <option value="2">Vitória visitante (2)</option>
-      </select>
-    </label>
-    <button class="primary" id="addLegBtn">ADICIONAR SELEÇÃO À MÚLTIPLA</button>
-  </div>
-
-  <h3>Checklist antes de apostar</h3>
-  <ul>
-    <li>Onzes oficiais e espinha dorsal: guarda-redes, centrais, médio defensivo e avançado.</li>
-    <li>Objetivo real: ganhar, empatar, gerir diferença de golos ou preparar o próximo jogo.</li>
-    <li>Lesões, suspensões, descanso, viagem, relvado e meteorologia.</li>
-    <li>Mood interno apenas com factos verificáveis, não rumores.</li>
-    <li>Se a odd caiu, não perseguir os três dígitos com seleções piores.</li>
-  </ul>
-</section>
-</div>
-
-<section class="card" aria-labelledby="multiple-title">
-  <h2 id="multiple-title">Construtor de múltipla</h2>
-  <p>Objetivo opcional: odd total mínima de 100. A app mostra também a probabilidade combinada e o retorno esperado segundo as tuas estimativas.</p>
-  <div id="legs"><p class="muted">Ainda não há seleções.</p></div>
-  <div class="kpis">
-    <div class="kpi"><small>Odd total</small><strong id="totalOdds">1.00</strong></div>
-    <div class="kpi"><small>Probabilidade própria</small><strong id="totalProb">100%</strong></div>
-    <div class="kpi"><small>Retorno esperado / €1</small><strong id="totalEv">€1.00</strong></div>
-  </div>
-  <label>Progresso para odd 100</label>
-  <div class="progress"><div id="targetBar"></div></div>
-  <p id="targetText" class="muted">Faltam seleções.</p>
-  <div class="actions">
-    <button class="secondary" id="saveMultipleBtn" type="button">Guardar no histórico</button>
-    <button class="danger" id="clearLegsBtn" type="button">Limpar múltipla</button>
+<section id="tab-multiples" class="hidden">
+  <div class="card">
+    <h2>5 múltiplas analisadas</h2>
+    <p>Ordenadas da mais segura para a mais agressiva. Cada uma fica entre odd 5.00 e 50.00, sem repetir o mesmo jogo dentro da múltipla.</p>
+    <div id="multiplesList"><p>Ainda não foram geradas.</p></div>
+    <button class="primary" id="rebuildBtn" type="button">GERAR OUTRA COMBINAÇÃO</button>
   </div>
 </section>
+</main>
 
-<section class="card">
-  <h2>Histórico e calibração</h2>
-  <p id="historySummary">Sem múltiplas guardadas neste navegador.</p>
-  <div id="history"></div>
-</section>
-
-<section class="card">
-  <h2>Metodologia</h2>
-  <p>O modelo parte das probabilidades implícitas sem margem e aplica ajustes limitados por qualidade/forma (35%), objetivo e rotação (25%), disponibilidade (20%), casa/descanso/viagem (10%) e mood/encaixe (10%). Os cenários especiais alteram sobretudo a probabilidade de empate e a confiança.</p>
-  <p><strong>Importante:</strong> uma odd acima de 100 tem menos de 1% de probabilidade implícita antes da margem. Isto é uma ferramenta de análise e entretenimento, não uma garantia nem aconselhamento financeiro. Aposta apenas o que podes perder. 18+</p>
-</section>
-
-<footer>SPORT ANALYST AI · Análise independente<br>As previsões não garantem resultados desportivos.</footer>
+<footer>
+  Fontes: AsianScore para jogos/odds 1X2 · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
+  Mercados derivados são estimativas Poisson do modelo. Confirma sempre onzes, lesões, rotações e odds atuais. 18+
+</footer>
 </div>
 
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const factors=[
- ["quality","Qualidade e forma","Resultados, xG/xGA, força dos adversários e forma casa/fora.",0.16],
- ["objective","Objetivo classificativo","Quem precisa de ganhar, empatar ou apenas gerir.",0.10],
- ["rotation","Rotação favorável","Positivo se a casa rodar menos ou tiver melhor banco.",0.09],
- ["availability","Lesões e suspensões","Peso dos ausentes, sobretudo na espinha dorsal.",0.11],
- ["rest","Descanso e viagem","Dias de descanso, deslocação, fuso e calendário seguinte.",0.05],
- ["mood","Mood interno","Treinador, direção, adeptos e momento emocional verificável.",0.04],
- ["tactical","Encaixe tático","Pressão, bloco baixo, transições, bolas paradas e duelos.",0.06],
- ["drawTendency","Tendência para empate","Positivo aumenta o X; negativo favorece um vencedor.",0.10]
-];
-let current=null;
-let legs=JSON.parse(localStorage.getItem("sai_legs")||"[]");
-let history=JSON.parse(localStorage.getItem("sai_history")||"[]");
+const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana"};
+let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],seed=Date.now()%100000;
 
-function buildFactors(){
- $("factors").innerHTML=factors.map(([id,name,help])=>`
-  <div class="factor">
-    <div class="factor-head"><span>${name}<small>${help}</small></span><output id="out-${id}">0</output></div>
-    <input id="factor-${id}" type="range" min="-5" max="5" step="1" value="0" aria-label="${name}">
-    <div class="scale"><span>Visitante +5</span><span>Neutro</span><span>Casa +5</span></div>
-  </div>`).join("");
- factors.forEach(([id])=>$("factor-"+id).addEventListener("input",e=>$("out-"+id).textContent=e.target.value));
-}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function norm(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
 function pct(x){return (x*100).toFixed(1).replace(".",",")+"%"}
-function analyse(){
- const home=$("home").value.trim()||"Casa", away=$("away").value.trim()||"Visitante";
- const odds=[$("odd1").value,$("oddx").value,$("odd2").value].map(Number);
- if(odds.some(x=>!Number.isFinite(x)||x<=1)){alert("Introduz odds válidas maiores que 1.00.");return}
- const raw=odds.map(x=>1/x), rawSum=raw.reduce((a,b)=>a+b,0);
- const market=raw.map(x=>x/rawSum);
- let homeShift=0, drawShift=0;
- factors.forEach(([id,,,,weight])=>{
-   const v=Number($("factor-"+id).value);
-   if(id==="drawTendency") drawShift+=v*weight; else homeShift+=v*weight;
- });
- if($("drawSuitsBoth").checked) drawShift+=0.42;
- if($("homeMustWin").checked){homeShift+=0.10;drawShift-=0.18}
- if($("awayMustWin").checked){homeShift-=0.10;drawShift-=0.18}
- if($("homeQualified").checked) homeShift-=0.22;
- if($("awayQualified").checked) homeShift+=0.22;
- if($("livePermutations").checked) drawShift+=0.08;
- if($("badConditions").checked) drawShift+=0.12;
- homeShift=Math.max(-1.15,Math.min(1.15,homeShift));
- drawShift=Math.max(-0.75,Math.min(0.85,drawShift));
- const logits=market.map(x=>Math.log(x));
- logits[0]+=homeShift; logits[2]-=homeShift; logits[1]+=drawShift;
- const exps=logits.map(Math.exp), sum=exps.reduce((a,b)=>a+b,0);
- const probs=exps.map(x=>x/sum);
- const labels=[home,"Empate",away];
- const edges=probs.map((p,i)=>p*odds[i]-1);
- const best=edges.indexOf(Math.max(...edges));
- const confidence=$("confirmedLineups").checked?"alta":($("notes").value.trim()?"média":"baixa");
- current={competition:$("competition").value.trim(),home,away,odds,market,probs,edges,labels,notes:$("notes").value.trim(),confidence,createdAt:new Date().toISOString()};
- $("emptyResult").hidden=true;$("result").hidden=false;
- $("resultBody").innerHTML=labels.map((label,i)=>`<tr>
-   <td>${esc(label)}</td><td>${pct(market[i])}</td><td><strong>${pct(probs[i])}</strong></td>
-   <td>${(1/probs[i]).toFixed(2)}</td><td class="${edges[i]>=0?"pos":"neg"}">${edges[i]>=0?"+":""}${pct(edges[i])}</td></tr>`).join("");
- $("selectionOutcome").value=String(best);
- const verdict=$("verdict");
- if(edges[best]>=0.04){
-   verdict.className="verdict";
-   verdict.innerHTML=`<strong>Melhor cenário: ${esc(labels[best])}</strong> a ${odds[best].toFixed(2)}. O modelo estima ${pct(probs[best])} e valor de +${pct(edges[best])}. Confiança ${confidence}; confirma os onzes antes de decidir.`;
- }else if(edges[best]>=0){
-   verdict.className="verdict warn";
-   verdict.innerHTML=`<strong>Sem vantagem clara.</strong> ${esc(labels[best])} é a opção menos má, mas o valor estimado é apenas +${pct(edges[best])}, dentro da margem de erro do modelo.`;
- }else{
-   verdict.className="verdict bad";
-   verdict.innerHTML=`<strong>Não apostar neste jogo.</strong> Segundo as tuas avaliações, nenhuma odd compensa o risco. Forçar uma seleção só para aumentar a múltipla reduz a qualidade da análise.`;
- }
-}
-function saveState(){localStorage.setItem("sai_legs",JSON.stringify(legs));localStorage.setItem("sai_history",JSON.stringify(history))}
-function renderLegs(){
- $("legs").innerHTML=legs.length?legs.map((leg,i)=>`<div class="leg"><div><b>${esc(leg.label)}</b><span>${esc(leg.match)} · odd ${leg.odd.toFixed(2)} · prob. ${pct(leg.prob)}</span></div><button class="danger" data-remove="${i}" type="button">Remover</button></div>`).join(""):'<p class="muted">Ainda não há seleções.</p>';
- document.querySelectorAll("[data-remove]").forEach(btn=>btn.onclick=()=>{legs.splice(Number(btn.dataset.remove),1);saveState();renderLegs()});
- const totalOdds=legs.reduce((a,l)=>a*l.odd,1), totalProb=legs.reduce((a,l)=>a*l.prob,1);
- $("totalOdds").textContent=totalOdds.toFixed(2);
- $("totalProb").textContent=legs.length?pct(totalProb):"100%";
- $("totalEv").textContent="€"+(totalOdds*totalProb).toFixed(2);
- $("targetBar").style.width=Math.min(100,totalOdds)+"%";
- $("targetText").textContent=!legs.length?"Faltam seleções.":totalOdds>=100?`Objetivo atingido: odd ${totalOdds.toFixed(2)}, probabilidade própria ${pct(totalProb)}.`:`Falta multiplicar por ${(100/totalOdds).toFixed(2)} para chegar a 100.`;
-}
-function renderHistory(){
- const settled=history.filter(x=>x.result==="won"||x.result==="lost");
- const won=settled.filter(x=>x.result==="won").length;
- $("historySummary").textContent=history.length?`${history.length} múltipla(s) guardada(s). Resolvidas: ${settled.length}; ganhas: ${won}${settled.length?` (${pct(won/settled.length)})`:""}.`:"Sem múltiplas guardadas neste navegador.";
- $("history").innerHTML=history.slice().reverse().map((item,revIndex)=>{
-   const i=history.length-1-revIndex;
-   return `<div class="leg"><div><b>Odd ${item.totalOdds.toFixed(2)} · ${item.legs.length} seleções</b><span>${new Date(item.createdAt).toLocaleString("pt-PT")} · prob. ${pct(item.totalProb)} · ${item.result==="won"?"Ganha":item.result==="lost"?"Perdida":"Pendente"}</span></div>
-   <div><button class="secondary" data-result="won" data-index="${i}" type="button">Ganhou</button> <button class="danger" data-result="lost" data-index="${i}" type="button">Perdeu</button></div></div>`;
- }).join("");
- document.querySelectorAll("[data-result]").forEach(btn=>btn.onclick=()=>{history[Number(btn.dataset.index)].result=btn.dataset.result;saveState();renderHistory()});
-}
-$("analyseBtn").onclick=analyse;
-$("addLegBtn").onclick=()=>{
- if(!current)return;
- const i=Number($("selectionOutcome").value);
- legs.push({label:current.labels[i],match:`${current.home} x ${current.away}`,odd:current.odds[i],prob:current.probs[i],competition:current.competition});
- saveState();renderLegs();
-};
-$("clearLegsBtn").onclick=()=>{legs=[];saveState();renderLegs()};
-$("saveMultipleBtn").onclick=()=>{
- if(!legs.length){alert("Adiciona pelo menos uma seleção.");return}
- history.push({legs:[...legs],totalOdds:legs.reduce((a,l)=>a*l.odd,1),totalProb:legs.reduce((a,l)=>a*l.prob,1),createdAt:new Date().toISOString(),result:"pending"});
- saveState();renderHistory();alert("Múltipla guardada no histórico deste navegador.");
-};
-$("exampleBtn").onclick=()=>{
- $("competition").value="Liga Conferência";$("home").value="Estrela Vermelha";$("away").value="Trabzonspor";
- $("odd1").value="2.35";$("oddx").value="3.30";$("odd2").value="2.70";
- const values={quality:2,objective:2,rotation:3,availability:3,rest:3,mood:2,tactical:1,drawTendency:0};
- factors.forEach(([id])=>{$("factor-"+id).value=values[id];$("out-"+id).textContent=values[id]});
- $("awayQualified").checked=true;$("livePermutations").checked=true;
- $("notes").value="Exemplo: casa com mais descanso e objetivo; visitante desfalcada e com empate potencialmente suficiente.";
- analyse();
-};
-$("resetBtn").onclick=()=>location.reload();
-buildFactors();renderLegs();renderHistory();
-
-const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS"};
-let liveMatches=[];
-function normName(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+function odd(x){return Number(x).toFixed(2)}
 function leagueLabel(m){return leagueNames[m.leagueCode]||m.leagueCode||m.league||"Futebol"}
-function fmtKickoff(iso){const d=new Date(iso);return isNaN(d)?iso:d.toLocaleString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
-async function fetchJson(url,options){const r=await fetch(url,options);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
-async function loadLiveData(force=false){
- const status=$("liveStatus"), box=$("liveMatches");
- const cacheKey="sai_live_cache_v1";
- if(!force){
-   try{const cached=JSON.parse(localStorage.getItem(cacheKey)||"null");
-     if(cached&&Date.now()-cached.savedAt<5*60*1000){liveMatches=cached.matches;status.textContent=`Dados em cache · atualizado às ${new Date(cached.savedAt).toLocaleTimeString("pt-PT")}`;populateLeagues();renderLiveMatches();return}
-   }catch(e){}
- }
- status.textContent="A ligar às fontes de jogos e odds...";box.innerHTML='<p class="muted">A carregar jogos reais...</p>';
- const [scoresRes,fairRes]=await Promise.allSettled([
-   fetchJson("https://asianscore.com/api/scores"),
-   fetchJson("https://tipsaudit.com/api/v1/predictions")
- ]);
- if(scoresRes.status!=="fulfilled"){status.textContent="Não consegui carregar os jogos agora. Verifica a ligação e tenta atualizar.";box.innerHTML='<p class="muted">Fonte de jogos indisponível neste momento.</p>';return}
- const fair=(fairRes.status==="fulfilled"&&Array.isArray(fairRes.value.predictions))?fairRes.value.predictions:[];
- const fairMap=new Map();
- fair.forEach(p=>fairMap.set(`${normName(p.home)}|${normName(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`,p));
- const now=Date.now()-3*60*60*1000;
- liveMatches=(scoresRes.value.matches||[])
-   .filter(m=>m.sport==="football"&&new Date(m.kickoffAt).getTime()>=now&&m.status!=="FT")
-   .map(m=>{
-     const f=fairMap.get(`${normName(m.home)}|${normName(m.away)}|${String(m.kickoffAt||"").slice(0,10)}`);
-     return {...m,leagueLabel:leagueLabel(m),fairOdds:f?f.fair_odds:null,fairProbabilities:f?f.fair_probabilities:null};
-   })
-   .sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt));
- localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),matches:liveMatches}));
- status.textContent=`Ligado · ${liveMatches.length} jogos próximos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}${fair.length?" · odds justas TipsAudit ligadas":""}`;
- populateLeagues();renderLiveMatches();
+function fmtTime(iso){const d=new Date(iso);return d.toLocaleString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
+async function fetchJson(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+function showTab(name){
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+ ["games","analysis","multiples"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));
+ window.scrollTo({top:0,behavior:"smooth"});
 }
-function populateLeagues(){
- const current=$("liveLeague").value;
- const leagues=[...new Set(liveMatches.map(m=>m.leagueLabel))].sort((a,b)=>a.localeCompare(b,"pt"));
- $("liveLeague").innerHTML='<option value="">Todas</option>'+leagues.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join("");
- if(leagues.includes(current))$("liveLeague").value=current;
-}
-function inPeriod(m){
- const d=new Date(m.kickoffAt),now=new Date(),period=$("livePeriod").value;
- if(period==="24h")return d.getTime()<=now.getTime()+24*60*60*1000;
- const start=new Date(now);start.setHours(0,0,0,0);
- if(period==="today"){const end=new Date(start);end.setDate(end.getDate()+1);return d>=start&&d<end}
- if(period==="tomorrow"){const s=new Date(start);s.setDate(s.getDate()+1);const e=new Date(s);e.setDate(e.getDate()+1);return d>=s&&d<e}
- return true;
-}
-function renderLiveMatches(){
- const q=normName($("liveSearch").value), league=$("liveLeague").value, onlyOdds=$("onlyOdds").checked;
- const list=liveMatches.filter(m=>inPeriod(m)&&(!league||m.leagueLabel===league)&&(!onlyOdds||(m.oddsHome&&m.oddsDraw&&m.oddsAway))&&(!q||normName(`${m.home} ${m.away} ${m.leagueLabel}`).includes(q))).slice(0,80);
- $("liveMatches").innerHTML=list.length?list.map(m=>{
-   const idx=liveMatches.indexOf(m);
-   const odds=(m.oddsHome&&m.oddsDraw&&m.oddsAway)?`1 ${Number(m.oddsHome).toFixed(2)} · X ${Number(m.oddsDraw).toFixed(2)} · 2 ${Number(m.oddsAway).toFixed(2)}`:"Sem odds 1X2 nesta fonte";
-   const fair=m.fairOdds?`<br><span>Odd justa sem margem: 1 ${m.fairOdds.home.toFixed(2)} · X ${m.fairOdds.draw.toFixed(2)} · 2 ${m.fairOdds.away.toFixed(2)} · Data: TipsAudit</span>`:"";
-   return `<div class="live-match"><div><b>${esc(m.home)} x ${esc(m.away)}</b><span>${esc(m.leagueLabel)} · ${fmtKickoff(m.kickoffAt)} · ${esc(m.status||"")}${m.venue?" · "+esc(m.venue):""}</span><div class="oddsline">${odds}</div><span>${m.oddsProvider?"Fonte das odds: "+esc(m.oddsProvider):""}</span>${fair}</div><button class="secondary" data-use-live="${idx}" type="button">Usar na análise</button></div>`;
- }).join(""):'<p class="muted">Nenhum jogo corresponde aos filtros.</p>';
- document.querySelectorAll("[data-use-live]").forEach(btn=>btn.onclick=()=>useLiveMatch(liveMatches[Number(btn.dataset.useLive)]));
-}
-function useLiveMatch(m){
- if(!m)return;
- $("competition").value=m.leagueLabel;$("home").value=m.home;$("away").value=m.away;
- if(m.oddsHome&&m.oddsDraw&&m.oddsAway){$("odd1").value=Number(m.oddsHome).toFixed(2);$("oddx").value=Number(m.oddsDraw).toFixed(2);$("odd2").value=Number(m.oddsAway).toFixed(2)}
- $("notes").value=`Jogo carregado de fonte real (${m.oddsProvider||"AsianScore"}), início ${fmtKickoff(m.kickoffAt)}. Confirmar onzes, lesões, rotação e odd atual antes de decidir.`;
- document.querySelector('[aria-labelledby="match-title"]').scrollIntoView({behavior:"smooth",block:"start"});
- if(m.oddsHome&&m.oddsDraw&&m.oddsAway)analyse();
-}
-async function loadOddsApi(){
- const key=$("oddsApiKey").value.trim(), sport=$("oddsApiSport").value, box=$("oddsApiMatches");
- if(!key){alert("Cola primeiro a tua chave da The Odds API.");return}
- localStorage.setItem("sai_odds_api_key",key);
- box.innerHTML='<p class="muted">A consultar casas europeias e britânicas...</p>';
- try{
-   const url=`https://api.the-odds-api.com/v4/sports/${encodeURIComponent(sport)}/odds?regions=eu,uk&markets=h2h&oddsFormat=decimal&dateFormat=iso`;
-   const events=await fetchJson(url,{headers:{"x-api-key":key}});
-   const rows=events.map(ev=>{
-     const best={};
-     (ev.bookmakers||[]).forEach(book=>(book.markets||[]).filter(m=>m.key==="h2h").forEach(market=>(market.outcomes||[]).forEach(o=>{
-       if(!best[o.name]||o.price>best[o.name].price)best[o.name]={price:o.price,book:book.title};
-     })));
-     return {ev,best};
-   }).filter(x=>x.best[x.ev.home_team]&&x.best[x.ev.away_team]);
-   box.innerHTML=rows.length?rows.map(({ev,best},i)=>{
-     const draw=best.Draw?` · X ${best.Draw.price.toFixed(2)} (${esc(best.Draw.book)})`:"";
-     return `<div class="live-match"><div><b>${esc(ev.home_team)} x ${esc(ev.away_team)}</b><span>${esc(ev.sport_title||sport)} · ${fmtKickoff(ev.commence_time)}</span><div class="oddsline">1 ${best[ev.home_team].price.toFixed(2)} (${esc(best[ev.home_team].book)})${draw} · 2 ${best[ev.away_team].price.toFixed(2)} (${esc(best[ev.away_team].book)})</div></div><button class="secondary" data-use-oddsapi="${i}" type="button">Usar melhores odds</button></div>`;
-   }).join(""):'<p class="muted">Sem jogos com odds H2H nesta competição/região.</p>';
-   document.querySelectorAll("[data-use-oddsapi]").forEach(btn=>btn.onclick=()=>{
-     const {ev,best}=rows[Number(btn.dataset.useOddsapi)];
-     useLiveMatch({leagueLabel:ev.sport_title||sport,home:ev.home_team,away:ev.away_team,kickoffAt:ev.commence_time,oddsHome:best[ev.home_team].price,oddsDraw:best.Draw?best.Draw.price:null,oddsAway:best[ev.away_team].price,oddsProvider:"The Odds API · melhor odd por resultado"});
-   });
- }catch(e){box.innerHTML=`<p class="muted">Não consegui consultar a The Odds API (${esc(e.message)}). Verifica a chave, a quota e a competição.</p>`}
-}
-$("refreshLiveBtn").onclick=()=>loadLiveData(true);
-$("clearLiveCacheBtn").onclick=()=>{localStorage.removeItem("sai_live_cache_v1");loadLiveData(true)};
-["liveSearch","livePeriod","liveLeague","onlyOdds"].forEach(id=>$(id).addEventListener("input",renderLiveMatches));
-$("oddsApiBtn").onclick=loadOddsApi;
-$("oddsApiKey").value=localStorage.getItem("sai_odds_api_key")||"";
-loadLiveData(false);
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
+function fairProbabilities(m){
+ if(m.fairProbabilities)return [m.fairProbabilities.home,m.fairProbabilities.draw,m.fairProbabilities.away];
+ if(!(m.oddsHome&&m.oddsDraw&&m.oddsAway))return null;
+ const raw=[1/m.oddsHome,1/m.oddsDraw,1/m.oddsAway],sum=raw.reduce((a,b)=>a+b,0);
+ return raw.map(x=>x/sum);
+}
+function poissonPmf(lambda,k){let p=Math.exp(-lambda);for(let i=1;i<=k;i++)p*=lambda/i;return p}
+function scoreMatrix(lh,la){
+ const rows=[];
+ for(let h=0;h<=10;h++){rows[h]=[];for(let a=0;a<=10;a++)rows[h][a]=poissonPmf(lh,h)*poissonPmf(la,a)}
+ return rows;
+}
+function outcomeProbs(matrix){
+ let h=0,d=0,a=0;
+ matrix.forEach((row,i)=>row.forEach((p,j)=>{if(i>j)h+=p;else if(i===j)d+=p;else a+=p}));
+ const s=h+d+a;return [h/s,d/s,a/s];
+}
+function fitPoisson(target){
+ let best=null;
+ for(let lh=0.25;lh<=3.61;lh+=0.1)for(let la=0.25;la<=3.61;la+=0.1){
+   const p=outcomeProbs(scoreMatrix(lh,la));
+   const err=(p[0]-target[0])**2+(p[1]-target[1])**2+(p[2]-target[2])**2;
+   if(!best||err<best.err)best={lh,la,err};
+ }
+ // refinamento local
+ for(let step=0.05;step>=0.0125;step/=2){
+   for(const dlh of[-step,0,step])for(const dla of[-step,0,step]){
+     const lh=Math.max(.1,best.lh+dlh),la=Math.max(.1,best.la+dla);
+     const p=outcomeProbs(scoreMatrix(lh,la));
+     const err=(p[0]-target[0])**2+(p[1]-target[1])**2+(p[2]-target[2])**2;
+     if(err<best.err)best={lh,la,err};
+   }
+ }
+ return best;
+}
+function marketsFor(m){
+ const fair=fairProbabilities(m);if(!fair)return[];
+ const fit=fitPoisson(fair),matrix=scoreMatrix(fit.lh,fit.la);
+ const sumWhere=fn=>{let s=0;matrix.forEach((row,h)=>row.forEach((p,a)=>{if(fn(h,a))s+=p}));return s};
+ const mk=(market,label,prob,realOdd=null)=>({
+   matchId:m.id,match:`${m.home} x ${m.away}`,league:m.leagueLabel,kickoff:m.kickoffAt,
+   market,label,prob,odd:realOdd||1/prob,real:Boolean(realOdd&&!m.fairOnly),fairOnly:Boolean(m.fairOnly&&realOdd),
+   edge:realOdd&&!m.fairOnly?prob*realOdd-1:-0.03
+ });
+ const list=[
+  mk("1X2",`1 · ${m.home}`,fair[0],m.oddsHome),
+  mk("1X2","X · Empate",fair[1],m.oddsDraw),
+  mk("1X2",`2 · ${m.away}`,fair[2],m.oddsAway),
+  mk("Dupla hipótese",`1X · ${m.home} ou empate`,fair[0]+fair[1]),
+  mk("Dupla hipótese",`X2 · Empate ou ${m.away}`,fair[1]+fair[2]),
+  mk("Dupla hipótese",`12 · ${m.home} ou ${m.away}`,fair[0]+fair[2]),
+  mk("Empate anula",`DNB 1 · ${m.home}`,fair[0]/(fair[0]+fair[2])),
+  mk("Empate anula",`DNB 2 · ${m.away}`,fair[2]/(fair[0]+fair[2])),
+  mk("Ambas marcam","Ambas marcam · Sim",sumWhere((h,a)=>h>0&&a>0)),
+  mk("Ambas marcam","Ambas marcam · Não",sumWhere((h,a)=>h===0||a===0))
+ ];
+ [1.5,2.5,3.5].forEach(line=>{
+   list.push(mk("Golos",`Mais de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a>line)));
+   list.push(mk("Golos",`Menos de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a<line)));
+ });
+ list.forEach(s=>{s.expectedHomeGoals=fit.lh;s.expectedAwayGoals=fit.la;s.score=Math.log(Math.max(.01,s.prob))+Math.max(-.15,Math.min(.15,s.edge))*2+(s.real?.08:0)});
+ return list;
+}
+
+async function loadData(){
+ $("status").textContent="A carregar jogos e odds...";
+ const [scores,fair]=await Promise.allSettled([fetchJson("https://asianscore.com/api/scores"),fetchJson("https://tipsaudit.com/api/v1/predictions")]);
+ if(scores.status!=="fulfilled"){$("status").textContent="Não consegui carregar os jogos. Tenta novamente daqui a pouco.";return}
+ const fairList=fair.status==="fulfilled"&&Array.isArray(fair.value.predictions)?fair.value.predictions:[];
+ const fairMap=new Map(fairList.map(p=>[`${norm(p.home)}|${norm(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`,p]));
+ allMatches=(scores.value.matches||[]).filter(m=>m.sport==="football").map(m=>{
+   const f=fairMap.get(`${norm(m.home)}|${norm(m.away)}|${String(m.kickoffAt||"").slice(0,10)}`);
+   return {...m,leagueLabel:leagueLabel(m),fairProbabilities:f?f.fair_probabilities:null};
+ });
+ const existing=new Set(allMatches.map(m=>`${norm(m.home)}|${norm(m.away)}|${String(m.kickoffAt||"").slice(0,10)}`));
+ fairList.forEach(p=>{
+   const key=`${norm(p.home)}|${norm(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`;
+   if(existing.has(key)||!p.fair_odds)return;
+   allMatches.push({id:"tipsaudit-"+p.id,home:p.home,away:p.away,league:p.league,leagueCode:"",leagueLabel:p.league,
+     kickoffAt:p.kickoff_utc,status:"PRE",sport:"football",venue:"",oddsHome:p.fair_odds.home,oddsDraw:p.fair_odds.draw,
+     oddsAway:p.fair_odds.away,oddsProvider:"TipsAudit · odd justa",fairOnly:true,fairProbabilities:p.fair_probabilities});
+ });
+ allMatches.sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt));
+ const leagues=[...new Set(dayMatches().map(m=>m.leagueLabel))].sort((a,b)=>a.localeCompare(b,"pt"));
+ selectedLeagues=new Set(leagues);
+ selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway).map(m=>m.id));
+ $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
+ renderLeagues();renderGames();
+}
+function dayMatches(){
+ const now=new Date(),start=new Date(now);start.setHours(0,0,0,0);
+ const mode=$("day").value;
+ if(mode==="next")return allMatches.filter(m=>new Date(m.kickoffAt)>=new Date(now.getTime()-3*3600e3)&&m.status!=="FT");
+ const s=new Date(start);if(mode==="tomorrow")s.setDate(s.getDate()+1);
+ const e=new Date(s);e.setDate(e.getDate()+1);
+ return allMatches.filter(m=>{const d=new Date(m.kickoffAt);return d>=s&&d<e});
+}
+function renderLeagues(){
+ const counts={};dayMatches().forEach(m=>counts[m.leagueLabel]=(counts[m.leagueLabel]||0)+1);
+ const leagues=Object.keys(counts).sort((a,b)=>a.localeCompare(b,"pt"));
+ $("leagueChips").innerHTML=leagues.map(l=>`<label class="chip"><input type="checkbox" data-league="${esc(l)}" ${selectedLeagues.has(l)?"checked":""}>${esc(l)} (${counts[l]})</label>`).join("");
+ document.querySelectorAll("[data-league]").forEach(cb=>cb.onchange=()=>{
+   cb.checked?selectedLeagues.add(cb.dataset.league):selectedLeagues.delete(cb.dataset.league);
+   syncSelectedGames();renderGames();
+ });
+}
+function syncSelectedGames(){
+ dayMatches().forEach(m=>{
+   if(selectedLeagues.has(m.leagueLabel)&&m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway)selectedGames.add(m.id);
+   if(!selectedLeagues.has(m.leagueLabel))selectedGames.delete(m.id);
+ });
+}
+function visibleMatches(){
+ const q=norm($("search").value);
+ return dayMatches().filter(m=>selectedLeagues.has(m.leagueLabel)&&(!q||norm(`${m.home} ${m.away} ${m.leagueLabel}`).includes(q)));
+}
+function renderGames(){
+ const day=dayMatches(),visible=visibleMatches();
+ $("kpiGames").textContent=day.length;
+ $("kpiOdds").textContent=day.filter(m=>m.oddsHome&&m.oddsDraw&&m.oddsAway).length;
+ $("kpiSelected").textContent=day.filter(m=>selectedGames.has(m.id)).length;
+ const groups={};visible.forEach(m=>(groups[m.leagueLabel] ||= []).push(m));
+ $("gamesList").innerHTML=Object.keys(groups).sort((a,b)=>a.localeCompare(b,"pt")).map(league=>`
+  <section class="league"><div class="league-title"><span>${esc(league)}</span><span>${groups[league].length} jogos</span></div>
+  ${groups[league].map(m=>{
+    const fair=fairProbabilities(m),markets=fair?marketsFor(m):[];
+    const oddsBox=(label,value,prob)=>`<div class="odd"><small>${label}</small><b>${value?odd(value):"—"}</b><span>${prob!==null&&prob!==undefined?pct(prob):""}</span></div>`;
+    return `<article class="game">
+      <div class="game-head"><div><div class="teams">${esc(m.home)} x ${esc(m.away)}</div>
+      <div class="meta">${fmtTime(m.kickoffAt)} · ${esc(m.status||"")}${m.venue?" · "+esc(m.venue):""}</div></div>
+      <label class="pick"><input type="checkbox" data-game="${esc(m.id)}" ${selectedGames.has(m.id)?"checked":""} ${m.status==="FT"||!fair?"disabled":""}> Analisar</label></div>
+      <div class="odds">${oddsBox("1",m.oddsHome,fair?.[0])}${oddsBox("X",m.oddsDraw,fair?.[1])}${oddsBox("2",m.oddsAway,fair?.[2])}</div>
+      ${markets.length?`<details><summary>Ver mercados e probabilidades</summary>
+        <p class="note">Golos esperados pelo modelo: ${markets[0].expectedHomeGoals.toFixed(2)} – ${markets[0].expectedAwayGoals.toFixed(2)}. Odds estimadas devem ser confirmadas.</p>
+        <table><thead><tr><th>Mercado / seleção</th><th>Prob.</th><th>Odd</th><th>Tipo</th></tr></thead><tbody>
+        ${markets.map(s=>`<tr><td>${esc(s.market)} · ${esc(s.label)}</td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td><td><span class="tag">${s.real?"real":s.fairOnly?"justa":"estimada"}</span></td></tr>`).join("")}
+        </tbody></table></details>`:'<p class="note">Sem odds 1X2 disponíveis nesta fonte.</p>'}
+    </article>`;
+  }).join("")}</section>`).join("")||'<div class="card"><p>Nenhum jogo corresponde às ligas/pesquisa selecionadas.</p></div>';
+ document.querySelectorAll("[data-game]").forEach(cb=>cb.onchange=()=>{
+   cb.checked?selectedGames.add(cb.dataset.game):selectedGames.delete(cb.dataset.game);
+   $("kpiSelected").textContent=dayMatches().filter(m=>selectedGames.has(m.id)).length;
+ });
+}
+
+function analyseSelected(){
+ const matches=dayMatches().filter(m=>selectedGames.has(m.id)&&m.status!=="FT"&&fairProbabilities(m));
+ analysed=matches.map(m=>({match:m,selections:marketsFor(m)}));
+ const all=analysed.flatMap(x=>x.selections);
+ const real=all.filter(s=>s.real).sort((a,b)=>b.edge-a.edge);
+ const bestProb=[...all].filter(s=>s.prob>=.55&&s.odd>=1.25).sort((a,b)=>b.score-a.score);
+ $("analysisIntro").innerHTML=`Analisei <strong>${matches.length} jogos</strong> e <strong>${all.length} seleções de mercado</strong>. A probabilidade 1X2 vem das odds sem margem; os restantes mercados são derivados por um modelo Poisson de golos esperados.`;
+ $("analysisSummary").innerHTML=`<div class="summary">
+   <div class="kpi"><small>Jogos analisados</small><strong>${matches.length}</strong></div>
+   <div class="kpi"><small>Seleções avaliadas</small><strong>${all.length}</strong></div>
+   <div class="kpi"><small>Ligas</small><strong>${new Set(matches.map(m=>m.leagueLabel)).size}</strong></div></div>`;
+ const table=(title,rows)=>`<h3 style="margin-top:20px">${title}</h3><table><thead><tr><th>Seleção</th><th>Prob.</th><th>Odd</th><th>Valor</th></tr></thead><tbody>
+   ${rows.slice(0,10).map(s=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)}</span></td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td><td class="${s.edge>=0?"pos":"neg"}">${s.edge>=0?"+":""}${pct(s.edge)}</td></tr>`).join("")}</tbody></table>`;
+ $("topSelections").innerHTML=matches.length?table("Maior valor estimado nas odds reais 1X2",real)+table("Seleções mais fortes para múltiplas",bestProb):"<p>Seleciona pelo menos um jogo com odds.</p>";
+ showTab("analysis");
+}
+function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+function buildMultiples(){
+ if(!analysed.length)analyseSelected();
+ const includeEstimated=$("includeEstimated").checked;
+ let pool=analysed.flatMap(x=>x.selections)
+   .filter(s=>(s.real||includeEstimated)&&s.prob>=.38&&s.prob<=.88&&s.odd>=1.18&&s.odd<=3.6)
+   .sort((a,b)=>b.score-a.score);
+ // no máximo 3 seleções por jogo no pool
+ const perMatch={};pool=pool.filter(s=>{perMatch[s.matchId]=(perMatch[s.matchId]||0)+1;return perMatch[s.matchId]<=3}).slice(0,140);
+ const targets=[
+   {name:"1 · Segura",min:5,max:8,legs:[3,4]},
+   {name:"2 · Equilibrada",min:8,max:15,legs:[4,5]},
+   {name:"3 · Valor",min:15,max:25,legs:[4,6]},
+   {name:"4 · Agressiva",min:25,max:40,legs:[5,7]},
+   {name:"5 · Longshot controlada",min:40,max:50,legs:[5,8]}
+ ];
+ const usedSignatures=new Set(),results=[];
+ for(const target of targets){
+   let best=null;
+   for(let iter=0;iter<9000;iter++){
+     const shuffled=[...pool].sort(()=>rng()-.5);
+     // favorecer seleções fortes sem tornar todas as múltiplas iguais
+     shuffled.sort((a,b)=>(b.score+rng()*.55)-(a.score+rng()*.55));
+     const legs=[],matches=new Set(),leagues={};
+     let total=1,prob=1;
+     for(const s of shuffled){
+       if(matches.has(s.matchId))continue;
+       if((leagues[s.league]||0)>=2)continue;
+       if(total*s.odd>target.max)continue;
+       legs.push(s);matches.add(s.matchId);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+       if(total>=target.min&&legs.length>=target.legs[0])break;
+       if(legs.length>=target.legs[1])break;
+     }
+     if(total<target.min||total>target.max||legs.length<target.legs[0])continue;
+     const signature=legs.map(s=>s.matchId+s.label).sort().join("|");
+     if(usedSignatures.has(signature))continue;
+     const ev=total*prob;
+     const objective=Math.log(prob)+Math.min(.25,Math.max(-.25,ev-1))*.7-(legs.filter(s=>!s.real).length*.015);
+     if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
+   }
+   if(best){usedSignatures.add(best.signature);results.push(best)}
+ }
+ $("multiplesList").innerHTML=results.length?results.map(r=>`
+  <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
+  <p class="note">Objetivo ${odd(r.target.min)}–${odd(r.target.max)} · ${r.legs.length} seleções · probabilidade ${pct(r.prob)} · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
+  <div class="bigodd">${odd(r.total)}</div></div>
+  ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span></div>
+  <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} · ${s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
+  </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar múltiplas entre 5.00 e 50.00. Seleciona mais ligas ou jogos.</p>";
+ if(results.length<5&&results.length>0)$("multiplesList").innerHTML+=`<p class="note">Só foi possível montar ${results.length} múltipla(s) com os jogos selecionados. Adiciona mais ligas/jogos para completar as cinco.</p>`;
+ showTab("multiples");
+}
+
+$("day").onchange=()=>{
+ const leagues=[...new Set(dayMatches().map(m=>m.leagueLabel))];
+ selectedLeagues=new Set(leagues);
+ selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway).map(m=>m.id));
+ renderLeagues();renderGames();
+};
+$("search").oninput=renderGames;
+$("allLeagues").onclick=()=>{selectedLeagues=new Set(dayMatches().map(m=>m.leagueLabel));syncSelectedGames();renderLeagues();renderGames()};
+$("noLeagues").onclick=()=>{selectedLeagues.clear();syncSelectedGames();renderLeagues();renderGames()};
+$("analyseBtn").onclick=analyseSelected;
+$("buildBtn").onclick=buildMultiples;
+$("rebuildBtn").onclick=()=>{seed=Date.now()%100000;buildMultiples()};
+loadData();
 </script>
 </body>
 </html>

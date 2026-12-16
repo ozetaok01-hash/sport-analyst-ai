@@ -1,33 +1,30 @@
 # SPORT ANALYST AI
 
-Plataforma independente de análise desportiva em HTML, CSS e JavaScript, sem dependências.
+App web simples, em português, para analisar os jogos do dia e montar múltiplas.
 
-## Funcionalidades
+## Fluxo
 
-- Análise 1X2 a partir das odds introduzidas pelo utilizador.
-- Remoção aproximada da margem da casa.
-- Ajuste próprio de probabilidades com base em:
-  - qualidade e forma;
-  - objetivo classificativo;
-  - rotações;
-  - lesões e suspensões;
-  - descanso e viagem;
-  - mood interno;
-  - encaixe tático;
-  - tendência para empate.
-- Cenários especiais: empate útil para ambas, equipas obrigadas a vencer, equipas já apuradas, permutações ao vivo, condições difíceis e onzes confirmados.
-- Odd justa, valor estimado e recomendação de não apostar quando não existe vantagem clara.
-- Construtor de múltiplas com odd total, probabilidade combinada, retorno esperado e progresso para odd 100.
-- Histórico local e registo de resultados para calibração.
-- Jogos reais e odds 1X2 carregados no navegador a partir da API pública da AsianScore, com pesquisa e filtros por período/competição.
-- Odds justas sem margem da TipsAudit quando existe correspondência para o jogo, com a atribuição exigida pela fonte.
-- Integração opcional com a The Odds API usando uma chave do próprio utilizador, guardada apenas no `localStorage` do navegador, para obter a melhor odd H2H entre casas europeias/britânicas.
-- Cache local de cinco minutos para reduzir pedidos às fontes públicas.
+1. **Jogos** — lista os jogos disponíveis hoje, amanhã ou próximos; permite selecionar várias ligas e desmarcar jogos individuais.
+2. **Análise** — avalia todos os jogos selecionados e todas as seleções de mercado.
+3. **5 Múltiplas** — gera cinco múltiplas entre odd 5.00 e 50.00:
+   - Segura: 5.00–8.00
+   - Equilibrada: 8.00–15.00
+   - Valor: 15.00–25.00
+   - Agressiva: 25.00–40.00
+   - Longshot controlada: 40.00–50.00
 
-## Utilização
+## Dados e mercados
 
-Abrir `index.html` num navegador ou publicar o repositório com GitHub Pages.
+- Jogos e odds 1X2 reais: API pública da AsianScore.
+- Jogos adicionais e probabilidades/odds justas sem margem: TipsAudit, com atribuição visível.
+- Mercados derivados pelo modelo Poisson de golos esperados:
+  - dupla hipótese;
+  - empate anula aposta;
+  - ambas marcam;
+  - mais/menos de 1,5, 2,5 e 3,5 golos.
+- Cada seleção mostra probabilidade, odd e se a odd é real, justa ou estimada.
+- As múltiplas não repetem o mesmo jogo, limitam a concentração por liga e mostram probabilidade combinada e retorno esperado.
 
 ## Aviso
 
-Ferramenta de análise e entretenimento. Não garante resultados nem constitui aconselhamento financeiro. 18+
+As odds estimadas/justas devem ser confirmadas na casa de apostas. Onzes, lesões, rotações e contexto podem alterar a análise. Ferramenta de entretenimento; não garante resultados. 18+
