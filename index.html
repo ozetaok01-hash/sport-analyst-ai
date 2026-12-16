@@ -1,149 +1,295 @@
-
-
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#101827">
-<meta name="description" content="SPORT ANALYST AI - Plataforma independente de análise desportiva">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="SPORT ANALYST AI — análise desportiva independente, probabilidades próprias e construção de múltiplas.">
 <title>SPORT ANALYST AI</title>
-
 <style>
-:root {
-  --bg: #101827;
-  --panel: #1c293b;
-  --border: #344155;
-  --green: #55d6a0;
-  --text: #ffffff;
-  --muted: #aab6c8;
+:root{
+  --bg:#0b1220;--panel:#141f33;--panel2:#101a2c;--border:#2b3b57;
+  --green:#55d6a0;--amber:#ffc76b;--red:#ff7a7a;--blue:#7cc4ff;
+  --text:#f4f7fb;--muted:#aab6c8;--radius:16px;
 }
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  padding: 20px;
-  background: var(--bg);
-  color: var(--text);
-  font-family: Arial, sans-serif;
-}
-header {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--border);
-}
-h1 {
-  margin: 0;
-  font-size: 27px;
-  color: var(--green);
-  letter-spacing: 1px;
-}
-.subtitle {
-  color: var(--muted);
-  font-size: 13px;
-}
-.card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 18px;
-  margin-top: 18px;
-}
-h2 { font-size: 17px; margin-top: 0; }
-p {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.status { color: #ffc76b; font-weight: bold; }
-button {
-  width: 100%;
-  padding: 15px;
-  border: none;
-  border-radius: 10px;
-  background: var(--green);
-  color: #102018;
-  font-weight: bold;
-  font-size: 15px;
-  margin-top: 10px;
-}
-button:active { opacity: .8; }
-input, select {
-  width: 100%;
-  padding: 13px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: white;
-  margin-top: 8px;
-}
-footer {
-  margin-top: 30px;
-  color: #8492a6;
-  font-size: 12px;
-  text-align: center;
-}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#17365c 0,transparent 60%),var(--bg);color:var(--text);font-family:Inter,Arial,sans-serif;padding:20px}
+.wrap{max-width:1120px;margin:auto}
+header{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;padding:18px 0;border-bottom:1px solid var(--border)}
+h1{margin:0;color:var(--green);letter-spacing:1px;font-size:clamp(26px,5vw,42px)}
+.subtitle,.muted{color:var(--muted)} .subtitle{margin:6px 0 0}
+.badge{border:1px solid var(--border);border-radius:999px;padding:8px 12px;color:var(--amber);white-space:nowrap;font-size:13px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:18px}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-top:18px}
+.grid .card{margin-top:0}
+h2{margin:0 0 8px;font-size:19px} h3{margin:18px 0 8px;font-size:15px;color:var(--blue)}
+p{color:var(--muted);line-height:1.6;font-size:14px}
+label{display:block;font-size:13px;color:var(--muted);margin-top:12px}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:#0b1220;color:var(--text);margin-top:6px;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+button{border:0;border-radius:10px;padding:13px 14px;font-weight:700;cursor:pointer;font:inherit}
+.primary{width:100%;background:var(--green);color:#102018;margin-top:16px}
+.secondary{background:#223453;color:var(--text);border:1px solid var(--border)}
+.danger{background:#3a2230;color:#ffb4b4;border:1px solid #6b3448}
+button:active{transform:translateY(1px)} button:disabled{opacity:.45;cursor:not-allowed}
+.factor{padding:10px 0;border-bottom:1px solid rgba(43,59,87,.65)}
+.factor-head{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.factor small{color:var(--muted);display:block;margin-top:3px;line-height:1.4}
+.factor output{color:var(--green);font-weight:800;min-width:34px;text-align:right}
+input[type=range]{padding:0;accent-color:var(--green)}
+.scale{display:flex;justify-content:space-between;color:#7f8da3;font-size:11px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.check{display:flex;gap:9px;align-items:flex-start;background:#0e1728;border:1px solid var(--border);border-radius:10px;padding:10px;color:var(--muted);font-size:13px;line-height:1.35}
+.check input{width:auto;margin:2px 0 0;accent-color:var(--green)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:right}th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}.pos{color:var(--green);font-weight:800}.neg{color:var(--red)}
+.verdict{border-radius:12px;padding:14px;margin-top:14px;background:#0e2a22;border:1px solid #245c47;line-height:1.55}
+.verdict.warn{background:#2c2514;border-color:#6b5724}.verdict.bad{background:#2c1820;border-color:#6b3448}
+.leg{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
+.leg b{display:block}.leg span{color:var(--muted);font-size:13px}.leg button{padding:7px 10px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.kpi{background:#0e1728;border:1px solid var(--border);border-radius:12px;padding:12px}.kpi small{color:var(--muted);display:block}.kpi strong{font-size:20px}
+.progress{height:10px;background:#0b1220;border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-top:8px}
+.progress div{height:100%;width:0;background:var(--green);transition:width .25s}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+ul{color:var(--muted);line-height:1.65;font-size:14px;padding-left:20px}
+footer{margin:30px 0 8px;color:#8492a6;font-size:12px;text-align:center;line-height:1.6}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.row,.row3,.checks{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}.kpis{grid-template-columns:1fr}}
 </style>
 </head>
-
 <body>
-
+<div class="wrap">
 <header>
-  <h1>SPORT ANALYST AI</h1>
-  <p class="subtitle">Inteligência desportiva independente</p>
+  <div>
+    <h1>SPORT ANALYST AI</h1>
+    <p class="subtitle">Análise própria · probabilidades · cenários · múltiplas</p>
+  </div>
+  <div class="badge">Sem copiar palpites</div>
 </header>
 
-<section class="card">
-  <h2>Estado da plataforma</h2>
-  <p class="status">● Interface instalada</p>
-  <p>Plataforma em fase de desenvolvimento. A ligação às fontes de dados e ao motor de análise será configurada posteriormente.</p>
+<div class="grid">
+<section class="card" aria-labelledby="match-title">
+  <h2 id="match-title">1. Jogo e mercado</h2>
+  <p>Introduz as odds 1X2 da tua casa. O motor retira aproximadamente a margem e depois ajusta as probabilidades com os fatores que avaliares.</p>
+  <label>Competição<input id="competition" placeholder="Ex.: Liga Conferência"></label>
+  <div class="row">
+    <label>Equipa da casa<input id="home" placeholder="Ex.: Estrela Vermelha"></label>
+    <label>Equipa visitante<input id="away" placeholder="Ex.: Trabzonspor"></label>
+  </div>
+  <div class="row3">
+    <label>Odd 1<input id="odd1" type="number" min="1.01" step="0.01" inputmode="decimal" placeholder="2.35"></label>
+    <label>Odd X<input id="oddx" type="number" min="1.01" step="0.01" inputmode="decimal" placeholder="3.30"></label>
+    <label>Odd 2<input id="odd2" type="number" min="1.01" step="0.01" inputmode="decimal" placeholder="2.70"></label>
+  </div>
+
+  <h3>2. Fatores diferenciais</h3>
+  <p>Positivo favorece a equipa da casa; negativo favorece a visitante. Usa 0 quando não houver evidência suficiente.</p>
+  <div id="factors"></div>
+
+  <h3>3. Cenários especiais</h3>
+  <div class="checks" id="scenarios">
+    <label class="check"><input type="checkbox" id="drawSuitsBoth"> O empate serve às duas equipas</label>
+    <label class="check"><input type="checkbox" id="homeMustWin"> A equipa da casa tem de vencer</label>
+    <label class="check"><input type="checkbox" id="awayMustWin"> A visitante tem de vencer</label>
+    <label class="check"><input type="checkbox" id="homeQualified"> Casa já apurada / pode gerir</label>
+    <label class="check"><input type="checkbox" id="awayQualified"> Visitante já apurada / pode gerir</label>
+    <label class="check"><input type="checkbox" id="livePermutations"> Permutações ao vivo podem mudar incentivos</label>
+    <label class="check"><input type="checkbox" id="badConditions"> Chuva, vento ou relvado pesado</label>
+    <label class="check"><input type="checkbox" id="confirmedLineups"> Onzes oficiais confirmados</label>
+  </div>
+
+  <label>Notas da análise<textarea id="notes" rows="3" placeholder="Lesões, rotação, próximo jogo, ambiente interno, encaixe tático..."></textarea></label>
+  <button class="primary" id="analyseBtn">ANALISAR COM O MEU MODELO</button>
+  <div class="actions">
+    <button class="secondary" id="exampleBtn" type="button">Carregar exemplo</button>
+    <button class="secondary" id="resetBtn" type="button">Limpar jogo</button>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="result-title">
+  <h2 id="result-title">Resultado da análise</h2>
+  <div id="emptyResult"><p>Preenche um jogo e prime “Analisar”. Vais ver probabilidade do mercado, probabilidade própria, odd justa e valor estimado.</p></div>
+  <div id="result" hidden>
+    <table>
+      <thead><tr><th>Resultado</th><th>Mercado</th><th>Minha prob.</th><th>Odd justa</th><th>Valor</th></tr></thead>
+      <tbody id="resultBody"></tbody>
+    </table>
+    <div id="verdict" class="verdict"></div>
+    <label>Adicionar à múltipla
+      <select id="selectionOutcome">
+        <option value="0">Vitória da casa (1)</option>
+        <option value="1">Empate (X)</option>
+        <option value="2">Vitória visitante (2)</option>
+      </select>
+    </label>
+    <button class="primary" id="addLegBtn">ADICIONAR SELEÇÃO À MÚLTIPLA</button>
+  </div>
+
+  <h3>Checklist antes de apostar</h3>
+  <ul>
+    <li>Onzes oficiais e espinha dorsal: guarda-redes, centrais, médio defensivo e avançado.</li>
+    <li>Objetivo real: ganhar, empatar, gerir diferença de golos ou preparar o próximo jogo.</li>
+    <li>Lesões, suspensões, descanso, viagem, relvado e meteorologia.</li>
+    <li>Mood interno apenas com factos verificáveis, não rumores.</li>
+    <li>Se a odd caiu, não perseguir os três dígitos com seleções piores.</li>
+  </ul>
+</section>
+</div>
+
+<section class="card" aria-labelledby="multiple-title">
+  <h2 id="multiple-title">Construtor de múltipla</h2>
+  <p>Objetivo opcional: odd total mínima de 100. A app mostra também a probabilidade combinada e o retorno esperado segundo as tuas estimativas.</p>
+  <div id="legs"><p class="muted">Ainda não há seleções.</p></div>
+  <div class="kpis">
+    <div class="kpi"><small>Odd total</small><strong id="totalOdds">1.00</strong></div>
+    <div class="kpi"><small>Probabilidade própria</small><strong id="totalProb">100%</strong></div>
+    <div class="kpi"><small>Retorno esperado / €1</small><strong id="totalEv">€1.00</strong></div>
+  </div>
+  <label>Progresso para odd 100</label>
+  <div class="progress"><div id="targetBar"></div></div>
+  <p id="targetText" class="muted">Faltam seleções.</p>
+  <div class="actions">
+    <button class="secondary" id="saveMultipleBtn" type="button">Guardar no histórico</button>
+    <button class="danger" id="clearLegsBtn" type="button">Limpar múltipla</button>
+  </div>
 </section>
 
 <section class="card">
-  <h2>Centro de análise</h2>
-  <p>Seleciona uma modalidade para preparar a análise.</p>
-
-  <select id="sport">
-    <option value="Futebol">Futebol</option>
-    <option value="Basquetebol">Basquetebol</option>
-    <option value="Hóquei">Hóquei</option>
-    <option value="Ténis">Ténis</option>
-    <option value="Andebol">Andebol</option>
-    <option value="Voleibol">Voleibol</option>
-    <option value="Outras">Outras modalidades</option>
-  </select>
-
-  <button onclick="prepareAnalysis()">PREPARAR ANÁLISE</button>
-  <p id="result"></p>
+  <h2>Histórico e calibração</h2>
+  <p id="historySummary">Sem múltiplas guardadas neste navegador.</p>
+  <div id="history"></div>
 </section>
 
 <section class="card">
-  <h2>Previsões desportivas</h2>
-  <p>As previsões serão apresentadas após a integração dos dados estatísticos e do motor de análise.</p>
-  <p>Mercados previstos: vencedor, empate, golos, resultados corretos e probabilidades.</p>
+  <h2>Metodologia</h2>
+  <p>O modelo parte das probabilidades implícitas sem margem e aplica ajustes limitados por qualidade/forma (35%), objetivo e rotação (25%), disponibilidade (20%), casa/descanso/viagem (10%) e mood/encaixe (10%). Os cenários especiais alteram sobretudo a probabilidade de empate e a confiança.</p>
+  <p><strong>Importante:</strong> uma odd acima de 100 tem menos de 1% de probabilidade implícita antes da margem. Isto é uma ferramenta de análise e entretenimento, não uma garantia nem aconselhamento financeiro. Aposta apenas o que podes perder. 18+</p>
 </section>
 
-<section class="card">
-  <h2>Notícias e informações importantes</h2>
-  <p>Esta secção será ligada a fontes de notícias desportivas, para acompanhar lesões, suspensões, mudanças de treinador, convocatórias e outras informações relevantes.</p>
-</section>
-
-<section class="card">
-  <h2>Histórico e desempenho</h2>
-  <p>Futuramente serão apresentados os resultados das previsões, taxa de acerto e calibração das probabilidades.</p>
-</section>
-
-<footer>
-  SPORT ANALYST AI · Versão inicial
-  <p>As previsões não garantem resultados desportivos.</p>
-</footer>
+<footer>SPORT ANALYST AI · Análise independente<br>As previsões não garantem resultados desportivos.</footer>
+</div>
 
 <script>
-function prepareAnalysis() {
-  const sport = document.getElementById("sport").value;
-  document.getElementById("result").textContent =
-    "Modalidade selecionada: " + sport +
-    ". O motor de análise ainda precisa de ser ligado.";
-}
-</script>
+"use strict";
+const $=id=>document.getElementById(id);
+const factors=[
+ ["quality","Qualidade e forma","Resultados, xG/xGA, força dos adversários e forma casa/fora.",0.16],
+ ["objective","Objetivo classificativo","Quem precisa de ganhar, empatar ou apenas gerir.",0.10],
+ ["rotation","Rotação favorável","Positivo se a casa rodar menos ou tiver melhor banco.",0.09],
+ ["availability","Lesões e suspensões","Peso dos ausentes, sobretudo na espinha dorsal.",0.11],
+ ["rest","Descanso e viagem","Dias de descanso, deslocação, fuso e calendário seguinte.",0.05],
+ ["mood","Mood interno","Treinador, direção, adeptos e momento emocional verificável.",0.04],
+ ["tactical","Encaixe tático","Pressão, bloco baixo, transições, bolas paradas e duelos.",0.06],
+ ["drawTendency","Tendência para empate","Positivo aumenta o X; negativo favorece um vencedor.",0.10]
+];
+let current=null;
+let legs=JSON.parse(localStorage.getItem("sai_legs")||"[]");
+let history=JSON.parse(localStorage.getItem("sai_history")||"[]");
 
+function buildFactors(){
+ $("factors").innerHTML=factors.map(([id,name,help])=>`
+  <div class="factor">
+    <div class="factor-head"><span>${name}<small>${help}</small></span><output id="out-${id}">0</output></div>
+    <input id="factor-${id}" type="range" min="-5" max="5" step="1" value="0" aria-label="${name}">
+    <div class="scale"><span>Visitante +5</span><span>Neutro</span><span>Casa +5</span></div>
+  </div>`).join("");
+ factors.forEach(([id])=>$("factor-"+id).addEventListener("input",e=>$("out-"+id).textContent=e.target.value));
+}
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function pct(x){return (x*100).toFixed(1).replace(".",",")+"%"}
+function analyse(){
+ const home=$("home").value.trim()||"Casa", away=$("away").value.trim()||"Visitante";
+ const odds=[$("odd1").value,$("oddx").value,$("odd2").value].map(Number);
+ if(odds.some(x=>!Number.isFinite(x)||x<=1)){alert("Introduz odds válidas maiores que 1.00.");return}
+ const raw=odds.map(x=>1/x), rawSum=raw.reduce((a,b)=>a+b,0);
+ const market=raw.map(x=>x/rawSum);
+ let homeShift=0, drawShift=0;
+ factors.forEach(([id,,,,weight])=>{
+   const v=Number($("factor-"+id).value);
+   if(id==="drawTendency") drawShift+=v*weight; else homeShift+=v*weight;
+ });
+ if($("drawSuitsBoth").checked) drawShift+=0.42;
+ if($("homeMustWin").checked){homeShift+=0.10;drawShift-=0.18}
+ if($("awayMustWin").checked){homeShift-=0.10;drawShift-=0.18}
+ if($("homeQualified").checked) homeShift-=0.22;
+ if($("awayQualified").checked) homeShift+=0.22;
+ if($("livePermutations").checked) drawShift+=0.08;
+ if($("badConditions").checked) drawShift+=0.12;
+ homeShift=Math.max(-1.15,Math.min(1.15,homeShift));
+ drawShift=Math.max(-0.75,Math.min(0.85,drawShift));
+ const logits=market.map(x=>Math.log(x));
+ logits[0]+=homeShift; logits[2]-=homeShift; logits[1]+=drawShift;
+ const exps=logits.map(Math.exp), sum=exps.reduce((a,b)=>a+b,0);
+ const probs=exps.map(x=>x/sum);
+ const labels=[home,"Empate",away];
+ const edges=probs.map((p,i)=>p*odds[i]-1);
+ const best=edges.indexOf(Math.max(...edges));
+ const confidence=$("confirmedLineups").checked?"alta":($("notes").value.trim()?"média":"baixa");
+ current={competition:$("competition").value.trim(),home,away,odds,market,probs,edges,labels,notes:$("notes").value.trim(),confidence,createdAt:new Date().toISOString()};
+ $("emptyResult").hidden=true;$("result").hidden=false;
+ $("resultBody").innerHTML=labels.map((label,i)=>`<tr>
+   <td>${esc(label)}</td><td>${pct(market[i])}</td><td><strong>${pct(probs[i])}</strong></td>
+   <td>${(1/probs[i]).toFixed(2)}</td><td class="${edges[i]>=0?"pos":"neg"}">${edges[i]>=0?"+":""}${pct(edges[i])}</td></tr>`).join("");
+ $("selectionOutcome").value=String(best);
+ const verdict=$("verdict");
+ if(edges[best]>=0.04){
+   verdict.className="verdict";
+   verdict.innerHTML=`<strong>Melhor cenário: ${esc(labels[best])}</strong> a ${odds[best].toFixed(2)}. O modelo estima ${pct(probs[best])} e valor de +${pct(edges[best])}. Confiança ${confidence}; confirma os onzes antes de decidir.`;
+ }else if(edges[best]>=0){
+   verdict.className="verdict warn";
+   verdict.innerHTML=`<strong>Sem vantagem clara.</strong> ${esc(labels[best])} é a opção menos má, mas o valor estimado é apenas +${pct(edges[best])}, dentro da margem de erro do modelo.`;
+ }else{
+   verdict.className="verdict bad";
+   verdict.innerHTML=`<strong>Não apostar neste jogo.</strong> Segundo as tuas avaliações, nenhuma odd compensa o risco. Forçar uma seleção só para aumentar a múltipla reduz a qualidade da análise.`;
+ }
+}
+function saveState(){localStorage.setItem("sai_legs",JSON.stringify(legs));localStorage.setItem("sai_history",JSON.stringify(history))}
+function renderLegs(){
+ $("legs").innerHTML=legs.length?legs.map((leg,i)=>`<div class="leg"><div><b>${esc(leg.label)}</b><span>${esc(leg.match)} · odd ${leg.odd.toFixed(2)} · prob. ${pct(leg.prob)}</span></div><button class="danger" data-remove="${i}" type="button">Remover</button></div>`).join(""):'<p class="muted">Ainda não há seleções.</p>';
+ document.querySelectorAll("[data-remove]").forEach(btn=>btn.onclick=()=>{legs.splice(Number(btn.dataset.remove),1);saveState();renderLegs()});
+ const totalOdds=legs.reduce((a,l)=>a*l.odd,1), totalProb=legs.reduce((a,l)=>a*l.prob,1);
+ $("totalOdds").textContent=totalOdds.toFixed(2);
+ $("totalProb").textContent=legs.length?pct(totalProb):"100%";
+ $("totalEv").textContent="€"+(totalOdds*totalProb).toFixed(2);
+ $("targetBar").style.width=Math.min(100,totalOdds)+"%";
+ $("targetText").textContent=!legs.length?"Faltam seleções.":totalOdds>=100?`Objetivo atingido: odd ${totalOdds.toFixed(2)}, probabilidade própria ${pct(totalProb)}.`:`Falta multiplicar por ${(100/totalOdds).toFixed(2)} para chegar a 100.`;
+}
+function renderHistory(){
+ const settled=history.filter(x=>x.result==="won"||x.result==="lost");
+ const won=settled.filter(x=>x.result==="won").length;
+ $("historySummary").textContent=history.length?`${history.length} múltipla(s) guardada(s). Resolvidas: ${settled.length}; ganhas: ${won}${settled.length?` (${pct(won/settled.length)})`:""}.`:"Sem múltiplas guardadas neste navegador.";
+ $("history").innerHTML=history.slice().reverse().map((item,revIndex)=>{
+   const i=history.length-1-revIndex;
+   return `<div class="leg"><div><b>Odd ${item.totalOdds.toFixed(2)} · ${item.legs.length} seleções</b><span>${new Date(item.createdAt).toLocaleString("pt-PT")} · prob. ${pct(item.totalProb)} · ${item.result==="won"?"Ganha":item.result==="lost"?"Perdida":"Pendente"}</span></div>
+   <div><button class="secondary" data-result="won" data-index="${i}" type="button">Ganhou</button> <button class="danger" data-result="lost" data-index="${i}" type="button">Perdeu</button></div></div>`;
+ }).join("");
+ document.querySelectorAll("[data-result]").forEach(btn=>btn.onclick=()=>{history[Number(btn.dataset.index)].result=btn.dataset.result;saveState();renderHistory()});
+}
+$("analyseBtn").onclick=analyse;
+$("addLegBtn").onclick=()=>{
+ if(!current)return;
+ const i=Number($("selectionOutcome").value);
+ legs.push({label:current.labels[i],match:`${current.home} x ${current.away}`,odd:current.odds[i],prob:current.probs[i],competition:current.competition});
+ saveState();renderLegs();
+};
+$("clearLegsBtn").onclick=()=>{legs=[];saveState();renderLegs()};
+$("saveMultipleBtn").onclick=()=>{
+ if(!legs.length){alert("Adiciona pelo menos uma seleção.");return}
+ history.push({legs:[...legs],totalOdds:legs.reduce((a,l)=>a*l.odd,1),totalProb:legs.reduce((a,l)=>a*l.prob,1),createdAt:new Date().toISOString(),result:"pending"});
+ saveState();renderHistory();alert("Múltipla guardada no histórico deste navegador.");
+};
+$("exampleBtn").onclick=()=>{
+ $("competition").value="Liga Conferência";$("home").value="Estrela Vermelha";$("away").value="Trabzonspor";
+ $("odd1").value="2.35";$("oddx").value="3.30";$("odd2").value="2.70";
+ const values={quality:2,objective:2,rotation:3,availability:3,rest:3,mood:2,tactical:1,drawTendency:0};
+ factors.forEach(([id])=>{$("factor-"+id).value=values[id];$("out-"+id).textContent=values[id]});
+ $("awayQualified").checked=true;$("livePermutations").checked=true;
+ $("notes").value="Exemplo: casa com mais descanso e objetivo; visitante desfalcada e com empate potencialmente suficiente.";
+ analyse();
+};
+$("resetBtn").onclick=()=>location.reload();
+buildFactors();renderLegs();renderHistory();
+</script>
 </body>
 </html>
