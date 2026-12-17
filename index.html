@@ -163,7 +163,7 @@ function pct(x){return (x*100).toFixed(1).replace(".",",")+"%"}
 function odd(x){return Number(x).toFixed(2)}
 function leagueLabel(m){return leagueNames[m.leagueCode]||m.leagueCode||m.league||"Futebol"}
 function fmtTime(iso){const d=new Date(iso);return d.toLocaleString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
-async function fetchJson(url){const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
+async function fetchJson(url){const c=new AbortController();const t=setTimeout(()=>c.abort(),4000);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
 function showTab(name){
  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  ["games","analysis","multiples"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));
@@ -462,7 +462,7 @@ function adjustedProbabilities(m){
 async function loadData(){
  $("status").textContent="A carregar jogos, odds e Moneyway...";
  await loadMoneyway();
- const espnDates=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d.toISOString().slice(0,10).replace(/-/g,"")});
+ const espnDates=[...Array(3)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d.toISOString().slice(0,10).replace(/-/g,"")});
  const [scores,fair,...espnDays]=await Promise.allSettled([fetchJson("https://asianscore.com/api/scores"),fetchJson("https://tipsaudit.com/api/v1/predictions"),...espnDates.map(d=>fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${d}&limit=300`))]);
  const fairList=fair.status==="fulfilled"&&Array.isArray(fair.value.predictions)?fair.value.predictions:[];
  if(scores.status!=="fulfilled"&&!fairList.length){$("status").textContent="Não consegui carregar os jogos. Tenta novamente daqui a pouco.";return}
