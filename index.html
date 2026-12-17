@@ -691,7 +691,7 @@ async function buildMultiples(){
    const desiredOdd=Math.pow(Math.sqrt(target.min*target.max),1/((target.legs[0]+maxLegs)/2));
    // Com muitos jogos (ex.: "Próximos jogos") 9000 tentativas por múltipla demoravam
    // mais de um minuto; menos tentativas chegam quando há muitas seleções por onde escolher.
-   const iterations=pool.length>800?700:pool.length>400?1800:4000;
+   const iterations=pool.length>400?250:pool.length>200?600:1500;
    for(let iter=0;iter<iterations;iter++){
      const shuffled=[...pool];
      shuffled.forEach(s=>{s._key=s.score*.35-Math.abs(Math.log(s.odd/desiredOdd))*1.2+rng()*(.12+variantLevel*.08)});
