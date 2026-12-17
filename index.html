@@ -130,6 +130,12 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
     <label>Tipo de múltiplas<select id="multipleMode"><option value="normal" selected>Normais fundamentadas</option><option value="onlyDraws">Só empates</option></select></label><p class="note">Mercados inspirados na estrutura Betano/Betclic, com probabilidades próprias do JG Tips; confirma sempre a odd na casa.</p><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
     <button class="primary" id="rebuildBtn" type="button">GERAR OUTRA COMBINAÇÃO</button>
   </div>
+  <div class="card">
+    <h2>MAXIMUM 500 · múltipla extra</h2>
+    <p>Protocolo de auditoria crítica, separado das 5 múltiplas: objetivo odd <strong>500 ou superior</strong> sem sacrificar qualidade. Só entram seleções aprovadas com fundamento forte; se não existir combinação suficientemente fundamentada, o JG Tips diz isso claramente em vez de forçar. Âmbito real: as fontes atuais trazem <strong>futebol</strong> (vários dias) — basquetebol, hóquei e ténis não são trazidos pelas fontes atuais e não são inventados. Odds estimadas/a confirmar na Betclic Portugal; não há verificação Betclic ao vivo.</p>
+    <button class="primary" id="maximumBtn" type="button">MAXIMUM 500 — AUDITAR E MONTAR</button>
+    <div id="maximumList"><p class="note">Ainda não foi executado.</p></div>
+  </div>
 </section>
 </main>
 
@@ -758,6 +764,83 @@ async function buildMultiples(){try{
 }catch(e){$("multiplesList").innerHTML="<p>Erro a montar múltiplas: "+esc(e&&e.message?e.message:e)+"</p>";showTab("multiples")}
 }
 
+async function buildMaximum500(){try{
+ showTab("multiples");
+ $("maximumList").innerHTML="<p>A executar o protocolo MAXIMUM 500: a recolher jogos de vários dias, auditar seleções e eliminar as frágeis...</p>";
+ const now=Date.now();
+ const matches=allMatches.filter(m=>m.status!=="FT"&&new Date(m.kickoffAt).getTime()>=now-3*3600e3&&fairProbabilities(m)).sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt)).slice(0,140);
+ if(!matches.length){$("maximumList").innerHTML="<p><strong>Não existe combinação suficientemente fundamentada.</strong> Sem jogos futuros com odds nas fontes atuais.</p>";return}
+ try{await Promise.race([loadContext(matches),new Promise(r=>setTimeout(r,8000))])}catch(e){}
+ matches.forEach(m=>{m._factors=null});
+ const analysedAll=matches.map(m=>({match:m,selections:marketsFor(m)}));
+ const all=analysedAll.flatMap(x=>x.selections);
+ const audit=s=>{
+   const reasons=[];
+   if(s.foundation<2)reasons.push("mercado sem fundamento forte (fraco/derivado)");
+   if(s.prob<.48)reasons.push("probabilidade estimada abaixo de 48%");
+   if(s.prob>.82)reasons.push("probabilidade demasiado alta para o risco/retorno exigido");
+   if(s.odd<1.5)reasons.push("odd abaixo de 1,50 (não compensa numa múltipla longa)");
+   if(s.odd>2.4)reasons.push("odd acima de 2,40 (incerteza excessiva para auditoria)");
+   if(s.prob*s.odd-1<-.02)reasons.push("valor esperado negativo face à odd");
+   if(!s.rationale)reasons.push("sem fundamentação contextual registada");
+   return reasons;
+ };
+ const approvedByMatch={};
+ all.forEach(s=>{
+   const reasons=audit(s);s._auditReasons=reasons;
+   if(reasons.length)return;
+   const score=Math.log(s.prob)+Math.max(-.1,Math.min(.1,s.prob*s.odd-1))*.5;
+   if(!approvedByMatch[s.matchId]||score>approvedByMatch[s.matchId]._auditScore){s._auditScore=score;approvedByMatch[s.matchId]=s}
+ });
+ const candidates=Object.values(approvedByMatch);
+ const teamsOf=s=>String(s.match).split(" x ").map(x=>cleanTeamName(x));
+ const tryBuild=(noise,maximiseOdd)=>{
+   const ordered=[...candidates].map(s=>({s,key:(maximiseOdd?Math.log(s.odd):Math.log(s.odd)/Math.max(.05,-Math.log(s.prob)))+rng()*noise})).sort((a,b)=>b.key-a.key).map(x=>x.s);
+   const legs=[],teams=new Set(),leagues={};let total=1,prob=1;
+   for(const s of ordered){
+     if(legs.length>=14)break;
+     if(!maximiseOdd&&total>=500)break;
+     const ts=teamsOf(s);
+     if(ts.some(t=>teams.has(t)))continue;
+     if((leagues[s.league]||0)>=3)continue;
+     legs.push(s);ts.forEach(t=>teams.add(t));leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+   }
+   return{legs,total,prob};
+ };
+ let best=null,bestReachable=null;
+ for(let i=0;i<4000;i++){
+   const r=tryBuild(i===0?0:.35,false);
+   if(r.total>=500&&(!best||r.prob>best.prob||(r.prob===best.prob&&r.legs.length<best.legs.length)))best=r;
+   const o=tryBuild(i===0?0:.25,true);
+   if(!bestReachable||o.total>bestReachable.total)bestReachable=o;
+ }
+ const rejected=[...all].filter(s=>s._auditReasons&&s._auditReasons.length).sort((a,b)=>b.score-a.score);
+ const rejectedExamples=[];const seenRej=new Set();
+ for(const s of rejected){const k=s.matchId+"|"+s.market;if(seenRej.has(k))continue;seenRej.add(k);rejectedExamples.push(s);if(rejectedExamples.length>=8)break}
+ const reasonCounts={};rejected.forEach(s=>s._auditReasons.forEach(r=>reasonCounts[r]=(reasonCounts[r]||0)+1));
+ const mwCount=matches.filter(m=>findMoneyway(m)).length;
+ const sdbCount=matches.filter(m=>findSportsDb(m)).length;
+ const newsCount=(contextData.extraNews||[]).length;
+ const days=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10)))];
+ const sources=[`odds 1X2 das fontes (${matches.length} jogos, ${days.length} dia(s))`,matches.some(m=>m.fairProbabilities)?"TipsAudit (probabilidades justas)":"",mwCount?`Moneyway Betfair (${mwCount} jogos)`:"","ESPN (forma/classificação/notícias quando disponível)",sdbCount?`TheSportsDB (${sdbCount} jogos confirmados)`:"",newsCount?`BBC Sport/Sky Sports RSS (${newsCount} manchetes)`:""].filter(Boolean);
+ const legRows=legs=>legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">Fundamento: ${esc(s.rationale||"desempenho e contexto")}</span></div><div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} · EV ${(s.prob*s.odd-1>=0?"+":"")+((s.prob*s.odd-1)*100).toFixed(1)}% · ${s.real?"odd da fonte":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("");
+ const comboHtml=(r,title)=>`<article class="multiple"><div class="multiple-head"><div><h3>${title}</h3><p class="note">${r.legs.length} seleções aprovadas · probabilidade conjunta ${pct(r.prob)} (cerca de 1 em ${Math.max(1,Math.round(1/Math.max(r.prob,1e-12))).toLocaleString("pt-PT")}) · EV conjunta/€1: €${(r.total*r.prob).toFixed(2)}</p></div><div class="bigodd">${odd(r.total)}</div></div>${legRows(r.legs)}</article>`;
+ const weakest=r=>[...r.legs].sort((a,b)=>a.prob-b.prob).slice(0,3);
+ const sensitivity=r=>r.legs.reduce((a,s)=>a*Math.max(.01,s.prob-.05),1);
+ const failureHtml=r=>`<p class="note"><strong>Cenários de falha:</strong> probabilidade de pelo menos uma seleção falhar: ${pct(1-r.prob)}. Elos mais frágeis: ${weakest(r).map(s=>`${esc(s.label)} (${pct(s.prob)})`).join(" · ")}. Se cada probabilidade estiver sobrestimada em 5 pontos percentuais, a probabilidade conjunta cai para ${pct(sensitivity(r))}. Riscos adicionais: onzes/rotações por confirmar, lesões de última hora, odds estimadas diferentes na Betclic Portugal e mercados que podem não estar disponíveis nessa casa.</p>`;
+ let html=`<p class="note"><strong>Âmbito real:</strong> futebol de vários dias nas fontes atuais (${matches.length} jogos analisados, ${all.length} seleções avaliadas, ${candidates.length} jogos com seleção aprovada). Basquetebol, hóquei e ténis não são trazidos pelas fontes atuais — não foram inventados. <strong>Fontes citadas:</strong> ${sources.join(" · ")}. Odds marcadas estimadas/justas devem ser confirmadas na Betclic Portugal; não há verificação Betclic ao vivo.</p>
+ <p class="note"><strong>Auditoria crítica:</strong> só fundamento forte (mercados fracos/derivados excluídos), probabilidade estimada 48–82%, odd 1,50–2,40, EV não inferior a −2%, fundamentação contextual obrigatória, uma seleção por jogo, nenhuma equipa repetida (correlação), máximo 3 seleções por liga e 14 seleções. Qualidade não é sacrificada para atingir a odd.</p>`;
+ if(best){
+   html+=comboHtml(best,"MAXIMUM 500 · múltipla extra aprovada");
+   html+=`<p class="note"><strong>Correlação:</strong> sem repetir jogo nem equipa entre seleções; ligas repetidas no máximo 3 vezes. Probabilidade conjunta calculada como produto das probabilidades estimadas, assumindo independência após estes bloqueios.</p>`+failureHtml(best);
+ }else{
+   html+=`<p><strong>Não existe combinação suficientemente fundamentada para odd 500 ou superior</strong> com os jogos e critérios de auditoria atuais. Não foi forçada nenhuma seleção frágil.</p>`;
+   if(bestReachable&&bestReachable.legs.length)html+=`<p class="note">Melhor odd fundamentada alcançável nestes critérios: <strong>${odd(bestReachable.total)}</strong>, probabilidade conjunta ${pct(bestReachable.prob)}.</p>`+comboHtml(bestReachable,"Melhor combinação fundamentada alcançável (não atinge 500)")+failureHtml(bestReachable);
+ }
+ html+=`<details><summary><strong>Seleções rejeitadas na auditoria (${rejected.length})</strong></summary><p class="note">Motivos mais frequentes: ${Object.entries(reasonCounts).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`${esc(r)} (${n})`).join(" · ")||"—"}.</p>${rejectedExamples.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)}</span><span class="meta">Rejeitada: ${esc(s._auditReasons.join("; "))}</span></div><div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)}</span></div></div>`).join("")}</details>`;
+ $("maximumList").innerHTML=html;
+}catch(e){$("maximumList").innerHTML="<p>Erro no MAXIMUM 500: "+esc(e&&e.message?e.message:e)+"</p>";showTab("multiples")}}
+$("maximumBtn").onclick=buildMaximum500;
 $("day").onchange=()=>{
  analysed=[];analysedDay="";
  selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);
