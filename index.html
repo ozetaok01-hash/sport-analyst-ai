@@ -645,7 +645,7 @@ async function buildMultiples(){try{
  let pool=analysed.flatMap(x=>x.selections)
    .filter(s=>{
      if(s.market==="Possibilidade de empate")return s.prob>=.20&&s.prob<=.45&&s.odd>=2.2&&s.odd<=5.5;
-     return mode!=="onlyDraws"&&s.foundation>0&&(s.real||includeEstimated)&&s.prob>=.15&&s.prob<=.92&&s.odd>=1.05&&s.odd<=8;
+     return mode!=="onlyDraws"&&s.foundation>0&&(s.real||includeEstimated)&&s.prob>=.15&&s.prob<=.85&&s.odd>=1.35&&s.odd<=8;
    })
    .sort((a,b)=>b.score-a.score);
  // Pool diverso por jogo: as seleções mais prováveis têm odds baixas e, sozinhas,
