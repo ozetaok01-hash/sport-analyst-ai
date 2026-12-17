@@ -228,7 +228,7 @@ function marketsFor(m){
   mk("Ambas marcam","Ambas marcam · Sim",sumWhere((h,a)=>h>0&&a>0)),
   mk("Ambas marcam","Ambas marcam · Não",sumWhere((h,a)=>h===0||a===0))
  ];
- const add=(market,label,prob)=>list.push(mk(market,label,prob));
+ const add=(market,label,prob)=>{if(prob>.01&&prob<.99)list.push(mk(market,label,prob))};
  [1.5,2.5,3.5].forEach(line=>{
    list.push(mk("Golos",`Mais de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a>line)));
    list.push(mk("Golos",`Menos de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a<line)));
@@ -236,7 +236,6 @@ function marketsFor(m){
 
  const poisson=(lambda,k)=>{let v=Math.exp(-lambda);for(let i=1;i<=k;i++)v*=lambda/i;return v};
  const overProb=(lambda,line)=>{let under=0;for(let k=0;k<=Math.floor(line);k++)under+=poisson(lambda,k);return 1-under};
- const add=(market,label,prob)=>{if(prob>.01&&prob<.99)list.push(mk(market,label,prob))};
  [0.5,4.5].forEach(line=>{add("Golos",`Mais de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a>line));add("Golos",`Menos de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a<line))});
  [0,1,2,3,4].forEach(n=>add("Total exato de golos",`Total exato ${n} golo(s)`,sumWhere((h,a)=>h+a===n)));
  add("Par/ímpar","Total de golos par",sumWhere((h,a)=>(h+a)%2===0));add("Par/ímpar","Total de golos ímpar",sumWhere((h,a)=>(h+a)%2===1));
