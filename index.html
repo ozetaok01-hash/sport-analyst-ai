@@ -98,7 +98,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
     </div>
     <p class="note">Odds de referência: <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Flashscore Odds</a> (Betano, Betclic, Solverde e bwin).</p><h3 style="margin-top:18px">Ligas</h3>
     <p class="note">Seleciona várias ligas. As <strong>ligas populares</strong> (⭐) aparecem sempre primeiro — incluindo a <strong>Liga Portugal</strong> — mesmo quando têm 0 jogos no dia escolhido. Depois podes desmarcar jogos individuais.</p>
-    <details class="leagueDrop"><summary>Escolher ligas</summary><div id="leagueChips" class="chips"></div></details>
+    <label>Ligas<select id="leagueSelect" multiple></select></label>
     <div class="actions">
       <button class="secondary" id="allLeagues" type="button">Selecionar todas</button>
       <button class="secondary" id="noLeagues" type="button">Limpar ligas</button>
@@ -537,11 +537,8 @@ function dayMatches(){
 function renderLeagues(){
  const counts={};dayMatches().forEach(m=>counts[m.leagueLabel]=(counts[m.leagueLabel]||0)+1);
  const leagues=[...new Set([...catalogLeagues,...Object.keys(counts)])].sort(sortLeagues);
- $("leagueChips").innerHTML=leagues.map(l=>{const n=counts[l]||0,pop=popularLeagues.includes(l);return `<label class="chip${n?"":" empty"}" title="${pop?"Liga popular":"Liga"}${n?"":" — sem jogos no dia escolhido"}"><input type="checkbox" data-league="${esc(l)}" ${selectedLeagues.has(l)?"checked":""}>${pop?"⭐ ":""}${esc(l)} (${n})</label>`}).join("");
- document.querySelectorAll("[data-league]").forEach(cb=>cb.onchange=()=>{
-   cb.checked?selectedLeagues.add(cb.dataset.league):selectedLeagues.delete(cb.dataset.league);
-   syncSelectedGames();renderGames();
- });
+ $("leagueSelect").innerHTML=leagues.map(l=>{const n=counts[l]||0,pop=popularLeagues.includes(l);return `<option value="${esc(l)}" ${selectedLeagues.has(l)?"selected":""}>${pop?"⭐ ":""}${esc(l)} (${n})</option>`}).join("");
+ $("leagueSelect").onchange=e=>{selectedLeagues=new Set([...e.target.selectedOptions].map(o=>o.value));syncSelectedGames();renderGames()};
 }
 function syncSelectedGames(){
  dayMatches().forEach(m=>{
