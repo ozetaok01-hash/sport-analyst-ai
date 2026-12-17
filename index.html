@@ -450,10 +450,6 @@ function automaticFactors(m){
 }
 function adjustedProbabilities(m){
  const base=fairProbabilities(m);if(!base)return null;
- [[m.home,true],[m.away,false]].forEach(([team,isHome])=>{
-   [-2.5,-1.5,-0.5,0.5,1.5,2.5].forEach(hcp=>add("Handicap asiático",`${team} handicap asiático ${hcp>0?"+":""}${String(hcp).replace(".",",")}`,sumWhere((h,a)=>(isHome?h-a:a-h)+hcp>0)));
-   [0.5,1.5,2.5].forEach(line=>{add("Cartões da equipa",`${team} mais de ${String(line).replace(".",",")} cartões`,overProb(cardsLambda/2,line));add("Cartões da equipa",`${team} menos de ${String(line).replace(".",",")} cartões`,1-overProb(cardsLambda/2,line))});
- });
  const factors=automaticFactors(m);
  let homeShift=0,drawShift=0;
  factors.forEach(f=>{if(f.name==="Tendência para empate")drawShift+=f.value/5*f.weight;else homeShift+=f.value/5*f.weight});
