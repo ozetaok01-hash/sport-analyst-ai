@@ -85,6 +85,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
   <button class="active" data-tab="games" type="button">1 · Jogos</button>
   <button data-tab="analysis" type="button">2 · Análise</button>
   <button data-tab="multiples" type="button">3 · 5 Múltiplas</button>
+  <button data-tab="live" type="button">4 · LIVE 🔴</button>
 </nav>
 
 <main>
@@ -132,10 +133,21 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
   </div>
   <div class="card">
     <h2>MAXIMUM 500 · múltipla extra</h2>
-    <p>Protocolo de auditoria crítica, separado das 5 múltiplas: objetivo odd <strong>500 ou superior</strong> sem sacrificar qualidade. Só entram seleções aprovadas com fundamento forte; se não existir combinação suficientemente fundamentada, o JG Tips diz isso claramente em vez de forçar. Âmbito real: as fontes atuais trazem <strong>futebol</strong> (vários dias) — basquetebol, hóquei e ténis não são trazidos pelas fontes atuais e não são inventados. Odds estimadas/a confirmar na Betclic Portugal; não há verificação Betclic ao vivo.</p>
+    <p>Protocolo de auditoria crítica, separado das 5 múltiplas: objetivo odd <strong>500 ou superior</strong> sem sacrificar qualidade. Só entram seleções aprovadas com fundamento forte; se não existir combinação suficientemente fundamentada, o JG Tips diz isso claramente em vez de forçar. Âmbito real: as fontes atuais trazem <strong>futebol e NHL/hóquei no gelo</strong> (vários dias) — basquetebol e ténis não são trazidos pelas fontes atuais e não são inventados. Odds estimadas/a confirmar na Betclic Portugal; não há verificação Betclic ao vivo.</p>
     <button class="primary" id="maximumBtn" type="button">MAXIMUM 500 — AUDITAR E MONTAR</button>
     <div id="maximumList"><p class="note">Ainda não foi executado.</p></div>
   </div>
+</section>
+<section id="tab-live" class="hidden">
+  <div class="card">
+    <h2>Múltipla LIVE 🔴</h2>
+    <p>Jogos a decorrer agora (futebol + NHL), das fontes sem chave. As probabilidades são recalculadas pelo estado atual — resultado, minuto/tempo restante e contexto pré-jogo — com modelo Poisson do tempo que falta. Odds <strong>estimadas</strong> pelo modelo: confirma sempre a odd live na casa, porque muda a cada lance. Sem repetir jogos na múltipla.</p>
+    <p id="liveStatus" class="status">A procurar jogos live...</p>
+    <label class="check"><input type="checkbox" id="liveAuto" checked><span>Atualização automática a cada 60 segundos</span></label>
+    <button class="primary" id="liveBtn" type="button">ATUALIZAR LIVE AGORA</button>
+    <div id="liveMultiple"><p class="note">Ainda não foi montada.</p></div>
+  </div>
+  <div id="liveList"></div>
 </section>
 </main>
 
@@ -171,7 +183,8 @@ function fmtTime(iso){const d=new Date(iso);return d.toLocaleString("pt-PT",{wee
 async function fetchJson(url){const c=new AbortController();const t=setTimeout(()=>c.abort(),4000);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
 function showTab(name){
  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
- ["games","analysis","multiples"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));
+ ["games","analysis","multiples","live"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));
+ if(name==="live")startLive();
  window.scrollTo({top:0,behavior:"smooth"});
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
@@ -975,6 +988,169 @@ async function buildMaximum500(){try{
  $("maximumList").innerHTML=html;
 }catch(e){$("maximumList").innerHTML="<p>Erro no MAXIMUM 500: "+esc(e&&e.message?e.message:e)+"</p>";showTab("multiples")}}
 $("maximumBtn").onclick=buildMaximum500;
+
+// ===== Múltipla LIVE =====
+// Jogos a decorrer agora das fontes sem chave (ESPN futebol/NHL, AsianScore quando
+// traz live). Probabilidades recalculadas pelo estado atual com Poisson do tempo
+// restante; odds estimadas pelo modelo, a confirmar na casa (não são odds live reais).
+let liveTimer=null,liveGames=[],liveUpdatedAt=null;
+function liveMinuteSoccer(status){
+ const clock=String(status?.displayClock||"");const m=clock.match(/(\d+)/);
+ let minute=m?Number(m[1]):null;
+ const name=status?.type?.name||"";
+ if(name==="STATUS_HALFTIME")minute=45;
+ if(minute===null&&status?.period)minute=status.period===1?25:70;
+ return minute===null?45:Math.min(minute,90);
+}
+function liveClockHockey(status){
+ const clock=String(status?.displayClock||"");const m=clock.match(/(\d+):(\d+)/);
+ const period=status?.period||1;
+ const remainingInPeriod=m?Number(m[1])+Number(m[2])/60:20;
+ const elapsed=period>=4?60:(period-1)*20+(20-remainingInPeriod);
+ const remaining=period>=4?Math.max(0,remainingInPeriod):Math.max(0,60-elapsed);
+ return {period,elapsed,remaining,clock:clock||"—"};
+}
+async function fetchLiveGames(){
+ const settled=await Promise.allSettled([
+  fetchJson("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?limit=300"),
+  fetchJson("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?limit=100"),
+  fetchJson("https://asianscore.com/api/scores")]);
+ const games=[];
+ const espnParse=(data,sport)=>{
+  (data?.events||[]).forEach(e=>{
+   const comp=(e.competitions||[])[0];if(!comp)return;
+   const st=comp.status||e.status||{};if(st.type?.state!=="in")return;
+   const homeC=(comp.competitors||[]).find(c=>c.homeAway==="home"),awayC=(comp.competitors||[]).find(c=>c.homeAway==="away");
+   if(!homeC||!awayC)return;
+   const home=homeC.team?.displayName,away=awayC.team?.displayName;if(!home||!away)return;
+   const note=String(comp.altGameNote||"").split(",")[0].trim();
+   const mapped=espnLeagueMap[note];
+   const ml=(comp.odds||[])[0]?.moneyline;
+   const g={id:(sport==="hockey"?"nhl-":"espn-")+e.id,sport,home,away,kickoffAt:e.date,
+    leagueLabel:sport==="hockey"?"NHL · Hóquei no gelo":(mapped?mapped[1]:(note||"Futebol")),
+    leagueCode:sport==="hockey"?"nhl":(mapped?mapped[0]:""),
+    scoreH:Number(homeC.score||0),scoreA:Number(awayC.score||0),source:"ESPN",
+    oddsHome:americanToDecimal(ml?.home?.close?.odds),oddsDraw:americanToDecimal(ml?.draw?.close?.odds),oddsAway:americanToDecimal(ml?.away?.close?.odds),
+    totalLine:(comp.odds||[])[0]?.overUnder!==undefined&& (comp.odds||[])[0]?.overUnder!==null?Number((comp.odds||[])[0].overUnder):null};
+   if(sport==="hockey"){const c=liveClockHockey(st);g.minute=Math.round(c.elapsed);g.remaining=c.remaining;g.clockLabel=`P${c.period} · ${c.clock}`;g.totalMinutes=60}
+   else{g.minute=liveMinuteSoccer(st);g.remaining=Math.max(0,92-g.minute);g.clockLabel=(st.type?.name==="STATUS_HALFTIME"?"Intervalo":g.minute+"'");g.totalMinutes=90}
+   games.push(g);
+  });
+ };
+ if(settled[0].status==="fulfilled")espnParse(settled[0].value,"football");
+ if(settled[1].status==="fulfilled")espnParse(settled[1].value,"hockey");
+ if(settled[2].status==="fulfilled"){
+  (settled[2].value.matches||[]).forEach(m=>{
+   if(m.sport!=="football")return;
+   const minMatch=String(m.liveMin||"").match(/^(\d{1,3})/);
+   const isLive=(m.status&&!["FT","PRE","NS"].includes(String(m.status).toUpperCase()))||(minMatch&&m.status!=="FT"&&m.status!=="PRE");
+   if(!isLive||!minMatch)return;
+   if(games.some(g=>norm(g.home)===norm(m.home)&&norm(g.away)===norm(m.away)))return;
+   const minute=Math.min(Number(minMatch[1]),90);
+   games.push({id:"asian-"+m.id,sport:"football",home:m.home,away:m.away,kickoffAt:m.kickoffAt,
+    leagueLabel:leagueLabel(m),leagueCode:m.leagueCode||"",scoreH:Number(m.scoreH||0),scoreA:Number(m.scoreA||0),
+    source:"AsianScore",oddsHome:m.oddsHome||null,oddsDraw:m.oddsDraw||null,oddsAway:m.oddsAway||null,totalLine:null,
+    minute,remaining:Math.max(0,92-minute),clockLabel:minute+"'",totalMinutes:90});
+  });
+ }
+ return games.sort((a,b)=>b.minute-a.minute);
+}
+function livePreContext(g){
+ const known=allMatches.find(m=>m.id===g.id)||allMatches.find(m=>norm(m.home)===norm(g.home)&&norm(m.away)===norm(g.away));
+ let fair=known?adjustedProbabilities(known):null;
+ if(!fair)fair=fairProbabilities(g);
+ if(fair)return {fair,known:Boolean(known),confidence:known?"contexto pré-jogo JG":"odds da fonte"};
+ return {fair:g.sport==="hockey"?[0.5,0,0.5]:[0.38,0.27,0.35],known:false,confidence:"sem odds pré-jogo (base neutra)"};
+}
+function liveMarkets(g){
+ const ctx=livePreContext(g),fair=ctx.fair;
+ let lh,la;
+ if(g.sport==="hockey"){
+  const total=g.totalLine&&g.totalLine>3?g.totalLine:6.1;
+  lh=clamp(total*(.5+(fair[0]-.5)*.62),1.1,5.2);la=clamp(total-lh,1.1,5.2);
+ }else{const fit=fitPoisson(fair);lh=fit.lh;la=fit.la}
+ const frac=clamp(g.remaining/g.totalMinutes,0,1.05);
+ let multH=1,multA=1;const diff=g.scoreH-g.scoreA;
+ if(diff===-1){multH=1.15;multA=0.9}else if(diff===1){multA=1.15;multH=0.9}
+ else if(diff<=-2){multH=1.05;multA=0.8}else if(diff>=2){multA=1.05;multH=0.8}
+ if(g.sport==="hockey"&&Math.abs(diff)===1&&g.remaining<=3){multH*=1.35;multA*=1.35}
+ const rh=Math.max(0.01,lh*frac*multH),ra=Math.max(0.01,la*frac*multA);
+ const matrix=scoreMatrix(rh,ra);let normSum=0;matrix.forEach(r=>r.forEach(v=>normSum+=v));
+ const sumWhere=fn=>{let x=0;matrix.forEach((row,h)=>row.forEach((p,a)=>{if(fn(h,a))x+=p}));return x/normSum};
+ const state=`${g.clockLabel} · ${g.home} ${g.scoreH}-${g.scoreA} ${g.away}`;
+ const fundamento=`${state}; restam ~${Math.round(g.remaining)} min; golos esperados no resto ${rh.toFixed(2).replace(".",",")}–${ra.toFixed(2).replace(".",",")} (Poisson, ${ctx.confidence}: pré-jogo ${pct(fair[0])}/${g.sport==="hockey"?"—":pct(fair[1])}/${pct(fair[2])})${diff!==0?"; ajuste de estado: quem perde ataca mais, quem ganha gere":""}. Cartões/expulsões não vêm na fonte live.`;
+ const mk=(market,label,prob)=>({matchId:g.id,match:`${g.home} x ${g.away}`,league:g.leagueLabel,market,label,
+  prob:clamp(prob,.01,.99),odd:1/clamp(prob,.01,.99),state,fundamento,confidence:ctx.confidence,known:ctx.known,minute:g.minute,remaining:g.remaining,sport:g.sport});
+ const list=[];
+ const finalH=sumWhere((h,a)=>g.scoreH+h>g.scoreA+a),finalD=sumWhere((h,a)=>g.scoreH+h===g.scoreA+a),finalA=sumWhere((h,a)=>g.scoreH+h<g.scoreA+a);
+ if(g.sport==="hockey"){
+  const otShare=rh/(rh+ra);
+  list.push(mk("Vencedor live (incl. OT)",`Vencedor · ${g.home} (incl. OT)`,finalH+finalD*otShare));
+  list.push(mk("Vencedor live (incl. OT)",`Vencedor · ${g.away} (incl. OT)`,finalA+finalD*(1-otShare)));
+ }else{
+  list.push(mk("Resultado final live",`Resultado final · ${g.home}`,finalH));
+  list.push(mk("Resultado final live","Resultado final · Empate",finalD));
+  list.push(mk("Resultado final live",`Resultado final · ${g.away}`,finalA));
+ }
+ const pNoMore=sumWhere((h,a)=>h+a===0);
+ list.push(mk("Próximo golo",`Próximo golo · ${g.home}`,(1-pNoMore)*rh/(rh+ra)));
+ list.push(mk("Próximo golo",`Próximo golo · ${g.away}`,(1-pNoMore)*ra/(rh+ra)));
+ list.push(mk("Próximo golo","Sem mais golos",pNoMore));
+ const cur=g.scoreH+g.scoreA;
+ [cur+0.5,cur+1.5].forEach(line=>{
+  list.push(mk("Total de golos live",`Mais de ${String(line).replace(".",",")} golos (total final)`,sumWhere((h,a)=>cur+h+a>line)));
+  list.push(mk("Total de golos live",`Menos de ${String(line).replace(".",",")} golos (total final)`,sumWhere((h,a)=>cur+h+a<line)));
+ });
+ const bttsYes=sumWhere((h,a)=>(g.scoreH+h>0)&&(g.scoreA+a>0));
+ list.push(mk("Ambas marcam live","Ambas marcam · Sim",bttsYes));
+ list.push(mk("Ambas marcam live","Ambas marcam · Não",1-bttsYes));
+ list.push(mk("Equipa marca mais um",`${g.home} marca mais um golo`,sumWhere(h=>h>0)));
+ list.push(mk("Equipa marca mais um",`${g.away} marca mais um golo`,sumWhere((h,a)=>a>0)));
+ return list;
+}
+function liveEligible(s){
+ return s.known&&s.prob>=0.42&&s.prob<=0.74&&s.odd>=1.35&&s.remaining>=8&&!/Sem mais golos/.test(s.label);
+}
+async function refreshLive(){
+ try{
+  liveGames=await fetchLiveGames();liveUpdatedAt=new Date();
+  const analysedLive=liveGames.map(g=>({g,markets:liveMarkets(g)}));
+  $("liveStatus").textContent=`${liveGames.length} jogo(s) live agora (${liveGames.filter(g=>g.sport==="football").length} futebol · ${liveGames.filter(g=>g.sport==="hockey").length} NHL) · atualizado às ${liveUpdatedAt.toLocaleTimeString("pt-PT")}${$("liveAuto").checked?" · próxima atualização em 60s":""}`;
+  if(!liveGames.length){
+   $("liveList").innerHTML="<div class=\"card\"><p>Não há jogos live agora nas fontes sem chave. Volta perto da hora dos jogos — os da NHL caem de madrugada em Lisboa.</p></div>";
+   $("liveMultiple").innerHTML="<p><strong>Sem múltipla live:</strong> não há jogos a decorrer agora.</p>";
+   return;
+  }
+  $("liveList").innerHTML=analysedLive.map(({g,markets})=>{
+   const top=[...markets].sort((a,b)=>b.prob-a.prob).slice(0,5);
+   return `<div class="card"><h3>🔴 ${esc(g.home)} ${g.scoreH}-${g.scoreA} ${esc(g.away)} <small>· ${esc(g.clockLabel)} · ${esc(g.leagueLabel)} · fonte ${esc(g.source)}</small></h3>
+   <table><thead><tr><th>Mercado live</th><th>Seleção</th><th>Prob. modelo</th><th>Odd estimada*</th></tr></thead><tbody>
+   ${top.map(s=>`<tr><td>${esc(s.market)}</td><td>${esc(s.label)}</td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td></tr>`).join("")}
+   </tbody></table><p class="note">${esc(top[0].fundamento)} *Odd estimada pelo modelo — confirma a odd live na casa.</p></div>`;
+  }).join("");
+  const bestPerGame=analysedLive.map(({markets})=>markets.filter(liveEligible).sort((a,b)=>b.prob-a.prob)[0]).filter(Boolean)
+   .sort((a,b)=>b.prob-a.prob);
+  const legs=[];let joint=1;
+  for(const s of bestPerGame){if(legs.length>=4)break;if(legs.length>=2&&joint*s.prob<0.07)break;legs.push(s);joint*=s.prob}
+  if(legs.length<2){
+   $("liveMultiple").innerHTML=`<p><strong>Sem múltipla live fundamentada agora:</strong> só ${legs.length} seleção(ões) live passa(m) nos critérios (contexto pré-jogo conhecido, probabilidade 42–74%, odd estimada ≥1,35, pelo menos 8 minutos restantes). Não forço — espera por mais jogos live ou pelo próximo lance.</p>`;
+   return;
+  }
+  const total=legs.reduce((a,s)=>a*s.odd,1);
+  $("liveMultiple").innerHTML=`<h3>Múltipla LIVE montada · odd estimada ${odd(total)} · probabilidade conjunta ${pct(joint)}</h3>
+  <table><thead><tr><th>Jogo (estado)</th><th>Seleção</th><th>Prob.</th><th>Odd est.*</th><th>Fundamento</th></tr></thead><tbody>
+  ${legs.map(s=>`<tr><td>${esc(s.match)}<br><small>${esc(s.state)} · ${esc(s.league)}</small></td><td>${esc(s.label)}</td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td><td>${esc(s.fundamento)}</td></tr>`).join("")}
+  </tbody></table><p class="note">Sem repetir jogos. *Odds estimadas pelo modelo Poisson do tempo restante — confirma cada odd live na casa antes de qualquer decisão; se a odd real estiver muito abaixo da estimada, a seleção perde o fundamento. O estado muda a cada minuto: esta leitura vale para as ${liveUpdatedAt.toLocaleTimeString("pt-PT")}.</p>`;
+ }catch(e){$("liveStatus").textContent="Erro a atualizar live: "+(e&&e.message?e.message:e)}
+}
+function startLive(){
+ refreshLive();
+ if(liveTimer)clearInterval(liveTimer);
+ liveTimer=setInterval(()=>{if($("liveAuto").checked&&!$("tab-live").classList.contains("hidden"))refreshLive()},60000);
+}
+$("liveBtn").onclick=refreshLive;
+$("liveAuto").onchange=()=>{if($("liveAuto").checked)startLive()};
+
 $("day").onchange=()=>{
  analysed=[];analysedDay="";
  selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);
