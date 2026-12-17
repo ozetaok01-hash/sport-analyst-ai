@@ -228,6 +228,7 @@ function marketsFor(m){
   mk("Ambas marcam","Ambas marcam · Sim",sumWhere((h,a)=>h>0&&a>0)),
   mk("Ambas marcam","Ambas marcam · Não",sumWhere((h,a)=>h===0||a===0))
  ];
+ const add=(market,label,prob)=>list.push(mk(market,label,prob));
  [1.5,2.5,3.5].forEach(line=>{
    list.push(mk("Golos",`Mais de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a>line)));
    list.push(mk("Golos",`Menos de ${String(line).replace(".",",")} golos`,sumWhere((h,a)=>h+a<line)));
