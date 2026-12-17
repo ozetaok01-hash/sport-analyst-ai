@@ -591,7 +591,7 @@ function renderGames(){
  });
 }
 
-async function analyseSelected(){
+async function analyseSelected(){try{
  const matches=allMatches.filter(m=>selectedGames.has(m.id)&&m.status!=="FT"&&fairProbabilities(m));
  $("analysisIntro").textContent="A calcular automaticamente forma, objetivo, rotação, disponibilidade, descanso, mood, encaixe tático e tendência para empate...";
  showTab("analysis");
@@ -611,7 +611,7 @@ async function analyseSelected(){
    ${rows.slice(0,10).map(s=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)}</span></td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td></tr>`).join("")}</tbody></table>`;
  const draws=[...all].filter(s=>s.market==="Possibilidade de empate").sort((a,b)=>b.prob-a.prob);
  const moneywayGames=matches.filter(m=>findMoneyway(m)).length;
- const statsHtml="<h3 style=\"margin-top:20px\">Estatísticas das análises escolhidas</h3>"+analysed.map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
+ const statsHtml="<h3 style=\"margin-top:20px\">Estatísticas das análises escolhidas</h3>"+analysed.slice(0,12).map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
   const row=(label,h,a)=>`<tr><td>${label}</td><td>${h}</td><td>${a}</td></tr>`;
   const fmt=(v,d=2)=>v===null||v===undefined?"—":Number(v).toFixed(d).replace(".",",");
   return `<details open><summary><strong>${esc(m.home)} x ${esc(m.away)}</strong> · ${esc(m.leagueLabel)}</summary><table><thead><tr><th>Estatística</th><th>${esc(m.home)}</th><th>${esc(m.away)}</th></tr></thead><tbody>
@@ -633,6 +633,7 @@ async function analyseSelected(){
  const conclusion=top?`<p class="note"><strong>Conclusão JG:</strong> seleção mais fundamentada: <strong>${esc(top.label)}</strong> (${pct(top.prob)}, odd ${odd(top.odd)}). Fundamento: ${esc(top.rationale||"desempenho e contexto")}.</p>`:"";
  return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${[mw.home,mw.draw,mw.away].map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a></p>`})()}</details>`}).join("");
  $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e incluído automaticamente nos fatores.</p>`+table("Seleções mais fortes pelo desempenho e contexto",bestProb)+table("Maior possibilidade de empate",draws)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
+ }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
  showTab("analysis");
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
