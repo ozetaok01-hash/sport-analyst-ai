@@ -667,11 +667,11 @@ async function buildMultiples(){try{
    {name:"4 · Empates quíntupla",min:250,max:800,legs:[5,5]},
    {name:"5 · Empates longshot",min:800,max:3000,legs:[5,6]}
  ]:[
-   {name:"1 · Segura",min:3,max:6,legs:[2,4]},
-   {name:"2 · Equilibrada",min:6,max:12,legs:[3,5]},
-   {name:"3 · Valor",min:12,max:20,legs:[3,6]},
-   {name:"4 · Agressiva",min:20,max:40,legs:[4,7]},
-   {name:"5 · Longshot controlada",min:40,max:50,legs:[4,8]}
+   {name:"1 · Segura",min:1,max:9999,legs:[2,4]},
+   {name:"2 · Equilibrada",min:1,max:9999,legs:[3,5]},
+   {name:"3 · Valor",min:1,max:9999,legs:[3,6]},
+   {name:"4 · Agressiva",min:1,max:9999,legs:[4,7]},
+   {name:"5 · Longshot controlada",min:1,max:9999,legs:[4,8]}
  ];
  const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];
  // Jogos distintos disponíveis: sem reservar jogos para as múltiplas seguintes,
@@ -688,7 +688,7 @@ async function buildMultiples(){try{
    let best=null;
    // odd média por seleção necessária para esta faixa: ordenar só por probabilidade
    // enchia a múltipla de odds ~1,15 e esgotava as seleções antes da odd mínima.
-   const desiredOdd=Math.pow(Math.sqrt(target.min*target.max),1/((target.legs[0]+maxLegs)/2));
+   const desiredOdd=1.45+ti*.18;
    // Com muitos jogos (ex.: "Próximos jogos") 9000 tentativas por múltipla demoravam
    // mais de um minuto; menos tentativas chegam quando há muitas seleções por onde escolher.
    const iterations=pool.length>400?250:pool.length>200?600:1500;
@@ -723,7 +723,7 @@ async function buildMultiples(){try{
  }
  $("multiplesList").innerHTML=results.length?results.map(r=>`
   <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
-  <p class="note">Objetivo ${odd(r.target.min)}–${odd(r.target.max)} · ${r.legs.length} seleções · probabilidade ${pct(r.prob)} · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
+  <p class="note">${r.legs.length} seleções · probabilidade ${pct(r.prob)} · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">Fundamento: ${esc(s.rationale||"análise própria de desempenho, objetivo, calendário, rotação e ausências")}</span></div>
   <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} · ${s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
