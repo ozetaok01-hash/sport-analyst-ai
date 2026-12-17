@@ -245,7 +245,6 @@ function marketsFor(m){
    add("Vencer sem sofrer",`${team} vence sem sofrer`,sumWhere((h,a)=>isHome?h>a&&a===0:a>h&&h===0));
    add("Marcar primeiro",`${team} marca primeiro`,(isHome?fit.lh:fit.la)/(fit.lh+fit.la)*(1-sumWhere((h,a)=>h+a===0)));
    add("Marcar último",`${team} marca último`,(isHome?fit.lh:fit.la)/(fit.lh+fit.la)*(1-sumWhere((h,a)=>h+a===0)));
-   [1,2,3].forEach(margin=>add("Margem de vitória",`${team} vence por ${margin}+`,sumWhere((h,a)=>(isHome?h-a:a-h)>=margin)));
    [-1.5,-0.5,0.5,1.5].forEach(hcp=>add("Handicap",`${team} handicap ${hcp>0?"+":""}${String(hcp).replace(".",",")}`,sumWhere((h,a)=>(isHome?h-a:a-h)+hcp>0)));
  });
  add("Sem golos","Sem golos / 0-0",sumWhere((h,a)=>h===0&&a===0));
@@ -277,8 +276,6 @@ function marketsFor(m){
  const foulsLambda=21+cardsLambda*1.4;
  [18.5,21.5,24.5].forEach(line=>{add("Faltas",`Mais de ${String(line).replace(".",",")} faltas`,overProb(foulsLambda,line));add("Faltas",`Menos de ${String(line).replace(".",",")} faltas`,1-overProb(foulsLambda,line))});
  [1.5,2.5,3.5].forEach(line=>{add("Foras de jogo",`Mais de ${String(line).replace(".",",")} foras de jogo`,overProb(3.1,line));add("Foras de jogo",`Menos de ${String(line).replace(".",",")} foras de jogo`,1-overProb(3.1,line))});
- add("Marcadores (equipa)",`${m.home} tem marcador / marca golo`,1-sumWhere((h,a)=>h===0));
- add("Marcadores (equipa)",`${m.away} tem marcador / marca golo`,1-sumWhere((h,a)=>a===0));
  [[m.home,true],[m.away,false]].forEach(([team,isHome])=>{
    [-2.5,-1.5,-0.5,0.5,1.5,2.5].forEach(hcp=>add("Handicap asiático",`${team} handicap asiático ${hcp>0?"+":""}${String(hcp).replace(".",",")}`,sumWhere((h,a)=>(isHome?h-a:a-h)+hcp>0)));
    [0.5,1.5,2.5].forEach(line=>{add("Cartões da equipa",`${team} mais de ${String(line).replace(".",",")} cartões`,overProb(cardsLambda/2,line));add("Cartões da equipa",`${team} menos de ${String(line).replace(".",",")} cartões`,1-overProb(cardsLambda/2,line))});
