@@ -120,7 +120,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
     <p id="analysisIntro">Primeiro escolhe os jogos e prime “Analisar jogos selecionados”.</p>
     <button class="primary" id="buildBtn" type="button">MONTAR AS 5 MÚLTIPLAS</button>
     <details><summary><strong>Análise das equipas (minimizar/expandir)</strong></summary><div id="analysisSummary"></div><div id="topSelections"></div></details>
-    <label class="check"><input type="checkbox" id="includeEstimated" checked><span>Incluir mercados estimados pelo modelo (dupla hipótese, ambas marcam, golos e empate anula). As odds 1X2 são reais da fonte; as outras são odds justas estimadas e devem ser confirmadas na casa.</span></label>
+    <label class="check"><input type="checkbox" id="includeEstimated" checked><span>Incluir mercados estimados pelo modelo (dupla hipótese, ambas marcam, golos, empate anula, remates, remates à baliza e cantos — sem cartões). As odds 1X2 são reais da fonte; as outras são odds justas estimadas e devem ser confirmadas na casa.</span></label>
   </div>
 </section>
 
@@ -315,26 +315,6 @@ function marketsFor(m){
  ["1","X","2"].forEach((ht,i)=>["1","X","2"].forEach((ft,j)=>add("Intervalo/final",`Intervalo/final ${ht}/${ft}`,htProbs[i]*ftProbs[j])));
  add("Golos nas duas partes","Golo nas duas partes · Sim",(1-Math.exp(-(fit.lh+fit.la)/2.25))*(1-Math.exp(-(fit.lh+fit.la)*1.25/2.25)));
  add("Segunda parte","Mais golos na 2.ª parte",.38);add("Segunda parte","Mais golos na 1.ª parte",.27);add("Segunda parte","Partes com igual nº de golos",.35);
- const totalXg=fit.lh+fit.la;
- const cornersLambda=7.2+totalXg*1.15,homeCorners=cornersLambda*(.42+.16*fair[0]),awayCorners=cornersLambda-homeCorners;
- [6.5,7.5,8.5,9.5,10.5,11.5,12.5].forEach(line=>{add("Cantos",`Mais de ${String(line).replace(".",",")} cantos`,overProb(cornersLambda,line));add("Cantos",`Menos de ${String(line).replace(".",",")} cantos`,1-overProb(cornersLambda,line))});
- [[m.home,homeCorners],[m.away,awayCorners]].forEach(([team,lambda])=>[2.5,3.5,4.5,5.5].forEach(line=>{add("Cantos da equipa",`${team} mais de ${String(line).replace(".",",")} cantos`,overProb(lambda,line));add("Cantos da equipa",`${team} menos de ${String(line).replace(".",",")} cantos`,1-overProb(lambda,line))}));
- add("Cantos","Mais cantos · "+m.home,homeCorners/(homeCorners+awayCorners)*.92);add("Cantos","Mais cantos · "+m.away,awayCorners/(homeCorners+awayCorners)*.92);
- const cardsLambda=3.4+Math.abs(fair[0]-fair[2])*.8;
- [1.5,2.5,3.5,4.5,5.5].forEach(line=>{add("Cartões",`Mais de ${String(line).replace(".",",")} cartões`,overProb(cardsLambda,line));add("Cartões",`Menos de ${String(line).replace(".",",")} cartões`,1-overProb(cardsLambda,line))});
- add("Cartões","Cartão vermelho no jogo",.16);add("Penálti","Penálti no jogo",.27);add("Penálti","Sem penálti no jogo",.73);
- const shotsLambda=18+totalXg*3.2,homeShots=shotsLambda*(.4+.2*fair[0]),awayShots=shotsLambda-homeShots;
- [18.5,21.5,24.5,27.5].forEach(line=>{add("Remates",`Mais de ${String(line).replace(".",",")} remates`,overProb(shotsLambda,line));add("Remates",`Menos de ${String(line).replace(".",",")} remates`,1-overProb(shotsLambda,line))});
- [[m.home,homeShots],[m.away,awayShots]].forEach(([team,lambda])=>[7.5,9.5,11.5,13.5].forEach(line=>{add("Remates da equipa",`${team} mais de ${String(line).replace(".",",")} remates`,overProb(lambda,line));add("Remates da equipa",`${team} menos de ${String(line).replace(".",",")} remates`,1-overProb(lambda,line))}));
- const sotLambda=shotsLambda*.34;
- [5.5,7.5,9.5].forEach(line=>{add("Remates à baliza",`Mais de ${String(line).replace(".",",")} remates à baliza`,overProb(sotLambda,line));add("Remates à baliza",`Menos de ${String(line).replace(".",",")} remates à baliza`,1-overProb(sotLambda,line))});
- const foulsLambda=21+cardsLambda*1.4;
- [18.5,21.5,24.5].forEach(line=>{add("Faltas",`Mais de ${String(line).replace(".",",")} faltas`,overProb(foulsLambda,line));add("Faltas",`Menos de ${String(line).replace(".",",")} faltas`,1-overProb(foulsLambda,line))});
- [1.5,2.5,3.5].forEach(line=>{add("Foras de jogo",`Mais de ${String(line).replace(".",",")} foras de jogo`,overProb(3.1,line));add("Foras de jogo",`Menos de ${String(line).replace(".",",")} foras de jogo`,1-overProb(3.1,line))});
- [[m.home,true],[m.away,false]].forEach(([team,isHome])=>{
-   [-2.5,-1.5,-0.5,0.5,1.5,2.5].forEach(hcp=>add("Handicap asiático",`${team} handicap asiático ${hcp>0?"+":""}${String(hcp).replace(".",",")}`,sumWhere((h,a)=>(isHome?h-a:a-h)+hcp>0)));
-   [0.5,1.5,2.5].forEach(line=>{add("Cartões da equipa",`${team} mais de ${String(line).replace(".",",")} cartões`,overProb(cardsLambda/2,line));add("Cartões da equipa",`${team} menos de ${String(line).replace(".",",")} cartões`,1-overProb(cardsLambda/2,line))});
- });
  // Resultados corretos: placares pela PRESTAÇÃO das equipas, não pelas odds.
  // Golos esperados de ataque/defesa recentes e da classificação, ajustados por
  // objetivo/rotação/lesões/mood/calendário (fatores automáticos, Moneyway peso
@@ -350,7 +330,8 @@ function marketsFor(m){
  const awayAttack=avgOf([histOk(ahCs)?ahCs.gf:null,standOk(asCs)?asCs.gf/asCs.games:null]);
  const homeConceded=avgOf([histOk(hhCs)?hhCs.ga:null,standOk(hsCs)?hsCs.ga/hsCs.games:null]);
  const awayConceded=avgOf([histOk(ahCs)?ahCs.ga:null,standOk(asCs)?asCs.ga/asCs.games:null]);
- const contextShift=csFactors.filter(f=>["Para o que jogam / objetivo","Rotação provável","Lesões e suspensões","Mood interno / momento","Calendário e congestionamento","Descanso e viagem","Moneyway (dinheiro matched)"].includes(f.name)).reduce((a,f)=>a+f.value/5*f.weight,0);
+ const contextShiftRaw=csFactors.filter(f=>["Para o que jogam / objetivo","Rotação provável","Lesões e suspensões","Mood interno / momento","Calendário e congestionamento","Descanso e viagem","Moneyway (dinheiro matched)"].includes(f.name)).reduce((a,f)=>a+f.value/5*f.weight,0);
+ const contextShift=Number.isFinite(contextShiftRaw)?contextShiftRaw:0;
  let csLh,csLa,csBasis;
  if(homeAttack!==null&&awayAttack!==null&&homeConceded!==null&&awayConceded!==null){
    csLh=clamp((.68*((homeAttack+awayConceded)/2)+.32*1.38)*1.12+contextShift*.55,.35,3.4);
@@ -371,6 +352,34 @@ function marketsFor(m){
    sel.csRationale=`Placar ${sc.h}-${sc.a} pela prestação: xG estimado ${csLh.toFixed(2).replace(".",",")}–${csLa.toFixed(2).replace(".",",")} a partir de ${csBasis}. Distribuição Poisson (equivalente à simulação Monte Carlo de 10.000 jogos) coloca este placar em ${idx+1}.º mais provável (${pct(sc.prob)}). As odds não definiram esta seleção; odd estimada a confirmar na casa.`;
    list.push(sel);
  });
+
+ // Mercados estatísticos pela prestação das equipas (sem cartões):
+ // remates/cantos estimados de ataque/defesa recentes, classificação, xG e
+ // contexto. Só têm fundamento forte (elegíveis nas múltiplas) quando há dados
+ // de prestação das duas equipas; sem isso ficam só na análise, fundamento 1.
+ const statDataOk=homeAttack!==null&&awayAttack!==null&&homeConceded!==null&&awayConceded!==null;
+ const statBasis=statDataOk?`prestação recente/classificação (${m.home} marca ${homeAttack.toFixed(2)}/jogo, sofre ${homeConceded.toFixed(2)}; ${m.away} marca ${awayAttack.toFixed(2)}/jogo, sofre ${awayConceded.toFixed(2)}), xG estimado ${fit.lh.toFixed(2).replace(".",",")}–${fit.la.toFixed(2).replace(".",",")} e contexto (objetivo/rotação/ausências/calendário)`:"dados de prestação insuficientes — estimativa do modelo geral, só para análise (não entra nas múltiplas)";
+ const atkH=clamp(((homeAttack??fit.lh)+(awayConceded??fit.lh))/2/1.35,.55,1.7);
+ const atkA=clamp(((awayAttack??fit.la)+(homeConceded??fit.la))/2/1.22,.55,1.7);
+ const homeShots=clamp(11.9*atkH*(.88+.24*fair[0])+contextShift*1.1,5.5,21);
+ const awayShots=clamp(10.7*atkA*(.88+.24*fair[2])-contextShift*1.1,4.8,19);
+ const shotsLambda=homeShots+awayShots;
+ const homeSot=clamp(homeShots*clamp(.30+.035*(fit.lh-1.35),.24,.40),1.4,8.5);
+ const awaySot=clamp(awayShots*clamp(.30+.035*(fit.la-1.2),.24,.40),1.2,7.8);
+ const sotLambda=homeSot+awaySot;
+ const homeCorners=clamp(1.15+homeShots*.30+fair[0]*.7,2.2,9.5);
+ const awayCorners=clamp(1.05+awayShots*.30+fair[2]*.7,2.0,9.0);
+ const cornersLambda=homeCorners+awayCorners;
+ const addStat=(market,label,prob,expected)=>{if(!Number.isFinite(prob)||!Number.isFinite(expected)||prob<=.03||prob>=.97)return;const sel=mk(market,label,prob);sel.isStat=true;sel.statExpected=expected;sel.statRationale=`${label}: valor esperado ${expected.toFixed(1).replace(".",",")} pela ${statBasis}. Probabilidade Poisson calibrada; odd estimada a confirmar na Betano/Betclic (linha pode variar).`;list.push(sel)};
+ const lineTxt=l=>String(l).replace(".",",");
+ [18.5,20.5,21.5,23.5,24.5,25.5,27.5,29.5].forEach(line=>{addStat("Remates totais",`Mais de ${lineTxt(line)} remates no jogo`,overProb(shotsLambda,line),shotsLambda);addStat("Remates totais",`Menos de ${lineTxt(line)} remates no jogo`,1-overProb(shotsLambda,line),shotsLambda)});
+ [[m.home,homeShots],[m.away,awayShots]].forEach(([team,lambda])=>[7.5,8.5,9.5,10.5,11.5,12.5,13.5,15.5].forEach(line=>{addStat("Remates da equipa",`${team} mais de ${lineTxt(line)} remates`,overProb(lambda,line),lambda);addStat("Remates da equipa",`${team} menos de ${lineTxt(line)} remates`,1-overProb(lambda,line),lambda)}));
+ [5.5,6.5,7.5,8.5,9.5,10.5].forEach(line=>{addStat("Remates à baliza totais",`Mais de ${lineTxt(line)} remates à baliza no jogo`,overProb(sotLambda,line),sotLambda);addStat("Remates à baliza totais",`Menos de ${lineTxt(line)} remates à baliza no jogo`,1-overProb(sotLambda,line),sotLambda)});
+ [[m.home,homeSot],[m.away,awaySot]].forEach(([team,lambda])=>[2.5,3.5,4.5,5.5,6.5].forEach(line=>{addStat("Remates à baliza da equipa",`${team} mais de ${lineTxt(line)} remates à baliza`,overProb(lambda,line),lambda);addStat("Remates à baliza da equipa",`${team} menos de ${lineTxt(line)} remates à baliza`,1-overProb(lambda,line),lambda)}));
+ [7.5,8.5,9.5,10.5,11.5,12.5].forEach(line=>{addStat("Cantos totais",`Mais de ${lineTxt(line)} cantos no jogo`,overProb(cornersLambda,line),cornersLambda);addStat("Cantos totais",`Menos de ${lineTxt(line)} cantos no jogo`,1-overProb(cornersLambda,line),cornersLambda)});
+ [[m.home,homeCorners],[m.away,awayCorners]].forEach(([team,lambda])=>[2.5,3.5,4.5,5.5,6.5].forEach(line=>{addStat("Cantos da equipa",`${team} mais de ${lineTxt(line)} cantos`,overProb(lambda,line),lambda);addStat("Cantos da equipa",`${team} menos de ${lineTxt(line)} cantos`,1-overProb(lambda,line),lambda)}));
+ addStat("Mais cantos","Mais cantos · "+m.home,homeCorners/(homeCorners+awayCorners)*.92,homeCorners);
+ addStat("Mais cantos","Mais cantos · "+m.away,awayCorners/(homeCorners+awayCorners)*.92,awayCorners);
  const factors=automaticFactors(m);
  const topFactors=[...factors].filter(f=>f.weight>0).sort((a,b)=>Math.abs(b.value*b.weight)-Math.abs(a.value*a.weight)).slice(0,3);
  const rationale=topFactors.map(f=>`${f.name}: ${f.detail}`).join(" ");
@@ -380,10 +389,11 @@ function marketsFor(m){
    s.drawProb=m._drawContext?m._drawContext.prob:null;
    if(s.isDraw&&m._drawContext)s.rationale="Empate contextual (equilíbrio/objetivo/calendário/rotação/ausências, nunca só pela odd): "+m._drawContext.detail;
    if(s.isCorrectScore)s.rationale=s.csRationale;
-   s.foundation=s.isCorrectScore?2:weakMarkets.includes(s.market)?0:["Cantos","Cartões","Remates","Remates da equipa","Remates à baliza","Cantos da equipa"].includes(s.market)?1:2;
+   if(s.isStat)s.rationale=s.statRationale;
+   s.foundation=s.isCorrectScore?2:weakMarkets.includes(s.market)?0:s.isStat?(statDataOk?2:1):2;
    s.probRaw=s.prob;s.prob=clamp(.78*s.prob+.22*(s.isDraw?.26:s.isCorrectScore?.10:.50),.01,.92);if(!s.real)s.odd=1/s.prob;
    s.confidence=m._risk?m._risk.confidence:"baixa";s.riskNotes=m._risk?m._risk.notes:[];
-   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.22-(m._risk?m._risk.penalty:0)-(s.confidence==="baixa"?.35:0)+(s.isDraw&&s.drawProb?Math.max(0,(s.drawProb-.30))*2.5:0);});
+   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.22-(s.isStat?.08:0)-(m._risk?m._risk.penalty:0)-(s.confidence==="baixa"?.35:0)+(s.isDraw&&s.drawProb?Math.max(0,(s.drawProb-.30))*2.5:0);});
  return list;
 }
 
@@ -554,7 +564,7 @@ function automaticFactors(m){
  let objective=0,objectiveDetail="Objetivo inferido pelo registo e tipo de competição.";
  if(hs&&as){
    const pressure=r=>{if(!r||!r.teams)return 1;const rel=r.rank/r.teams;return rel<=.2||rel>=.82?2.2:rel<=.4||rel>=.65?1.5:1};
-   objective=clamp((pressure(hs)-pressure(as))*1.6+(as.rank-hs.rank)/Math.max(6,hs.teams)*2,-5,5);
+   objective=clamp((pressure(hs)-pressure(as))*1.6+(as.rank-hs.rank)/Math.max(6,hs.teams||20)*2,-5,5);
    objectiveDetail=`${m.home}: ${hs.rank}.º, ${hs.points} pts · ${m.away}: ${as.rank}.º, ${as.points} pts.`;
  }else if(isCup){objective=clamp(recordDiff*.7,-3,3);objectiveDetail="Jogo de taça/europeu: eliminação ou qualificação aumenta a urgência dos dois lados."}
  const rotationRisk=(hist,record)=>{let risk=0;if(hist.nextDays!==null&&hist.nextDays<=3)risk+=2;else if(hist.nextDays!==null&&hist.nextDays<=4)risk+=1;
@@ -817,6 +827,7 @@ async function analyseSelected(){try{
    ${rows.slice(0,10).map(s=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)}</span></td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td></tr>`).join("")}</tbody></table>`;
  const draws=[...all].filter(s=>s.market==="Possibilidade de empate").sort((a,b)=>b.prob-a.prob);
  const correctScores=[...all].filter(s=>s.isCorrectScore).sort((a,b)=>b.prob-a.prob);
+ const statSelections=[...all].filter(s=>s.isStat&&s.foundation>=2&&s.prob>=.35&&s.prob<=.82&&s.odd>=1.35).sort((a,b)=>b.score-a.score);
  const moneywayGames=matches.filter(m=>findMoneyway(m)).length;
  const statsHtml="<h3 style=\"margin-top:20px\">Estatísticas das análises escolhidas</h3>"+analysed.slice(0,12).map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
   const row=(label,h,a)=>`<tr><td>${label}</td><td>${h}</td><td>${a}</td></tr>`;
@@ -862,7 +873,7 @@ async function analyseSelected(){try{
  +sec("Cenários prováveis",`Monte Carlo 10.000: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)}. Cenário central pelos golos esperados ${sim.lh.toFixed(1).replace(".",",")}–${sim.la.toFixed(1).replace(".",",")}; cenário de empate ganha peso se o ritmo for baixo e o empate servir a ambos; cenário de goleada só com desequilíbrio ofensivo confirmado nos onzes.`)
  +sec("Riscos — o que pode correr mal",`${m._risk&&m._risk.notes.length?esc(m._risk.notes.join("; "))+". ":""}Rotação não confirmada, lesões tardias, expulsão, penálti e eficácia de finalização podem virar qualquer leitura. Confiança dos dados: <strong>${esc(m._risk?m._risk.confidence:"baixa")}</strong>${m._risk&&m._risk.confidence==="baixa"?" ⚠ dados fracos — tratar com cautela extra":""}. Dados em falta: ${missing.join(", ")}.`);
  return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${deep}${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?(isHockey?`Modelo JG vencedor casa/visitante: ${pct(mp[0])} / ${pct(mp[2])}`:`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`):"Modelo JG: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}.${sdb?` · TheSportsDB confirma o jogo (${esc(sdb.strLeague||"")}${sdb.intHomeScore!==null&&sdb.intHomeScore!==undefined&&sdb.intHomeScore!==""?`, resultado registado ${esc(sdb.intHomeScore)}-${esc(sdb.intAwayScore)}`:""})`:""}${xnews.length?` · Notícias BBC/Sky sobre as equipas: ${xnews.slice(0,2).map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.source)}: ${esc(a.headline)}</a>`).join(" · ")}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(m.home+" "+m.away+" convocatória lesões site oficial clube competição")}" target="_blank" rel="noopener">Confirmar convocatórias/lesões em fonte oficial</a></p>`})()}</details>`}).join("");
- $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado na pontuação com peso pequeno (0,08), sem dominar desempenho/objetivo.</p>`+table("Seleções mais fortes pelo desempenho e contexto",bestProb)+table("Maior possibilidade de empate",draws)+table("Resultados corretos mais prováveis pela prestação das equipas (odds não definem)",correctScores)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
+ $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado na pontuação com peso pequeno (0,08), sem dominar desempenho/objetivo.</p>`+table("Seleções mais fortes pelo desempenho e contexto",bestProb)+table("Maior possibilidade de empate",draws)+table("Resultados corretos mais prováveis pela prestação das equipas (odds não definem)",correctScores)+table("Remates, remates à baliza e cantos pela prestação (odd estimada ≥1,35, a confirmar Betano/Betclic)",statSelections)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
  }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
  showTab("analysis");
 }
@@ -900,7 +911,7 @@ async function buildMultiples(){try{
    // Guardar seleções em várias faixas de odd: só com as mais seguras (odd ~1,15-1,80)
    // as múltiplas de odd alta precisavam de tantas seleções que esgotavam os jogos
    // disponíveis e a última múltipla ficava por montar.
-   const keep=new Set([...list.slice(0,2),...list.filter(s=>s.isDraw).slice(0,1),...list.filter(s=>s.isCorrectScore).slice(0,2),...list.filter(s=>s.odd>=1.7).slice(0,2),
+   const keep=new Set([...list.slice(0,2),...list.filter(s=>s.isDraw).slice(0,1),...list.filter(s=>s.isCorrectScore).slice(0,2),...list.filter(s=>s.isStat).slice(0,3),...list.filter(s=>s.odd>=1.7).slice(0,2),
      ...list.filter(s=>s.odd>=2.2).slice(0,2),...list.filter(s=>s.odd>=3).slice(0,1)]);
    return [...keep];
  });
@@ -947,13 +958,14 @@ async function buildMultiples(){try{
      shuffled.forEach(s=>{s._key=s.score*.35-Math.abs(Math.log(s.odd/desiredOdd))*1.2+rng()*(.12+variantLevel*.08)});
      shuffled.sort((a,b)=>b._key-a._key);
      const legs=[],matches=new Set(),leagues={};
-     let total=1,prob=1,csCount=0;
+     let total=1,prob=1,csCount=0,statCount=0;
      if(mode==="includeCorrectScores"){
        const csPool=pool.filter(s=>s.isCorrectScore&&!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s)));
        if(csPool.length){const seedLeg=csPool[iter%csPool.length];legs.push(seedLeg);matches.add(seedLeg.matchId);matches.add(matchKey(seedLeg));leagues[seedLeg.league]=(leagues[seedLeg.league]||0)+1;total*=seedLeg.odd;prob*=seedLeg.prob;csCount=1}
      }
      for(const s of shuffled){
        if(s.isCorrectScore&&mode==="includeCorrectScores"&&csCount>=2)continue;
+       if(s.isStat&&statCount>=2)continue;
        const mkKey=matchKey(s);
        if(matches.has(s.matchId)||matches.has(mkKey)||usedMatchKeys.has(mkKey)||usedMatchKeys.has(s.matchId))continue;
        if((leagues[s.league]||0)>=4)continue;
@@ -963,7 +975,7 @@ async function buildMultiples(){try{
        const stillNeeded=target.legs[0]-legs.length-1;
        if(stillNeeded>0&&total*s.odd*Math.pow(poolMinOdd,stillNeeded)>target.max)continue;
        if(total*s.odd*Math.pow(poolMaxOdd,maxLegs-legs.length-1)<target.min)continue;
-       legs.push(s);if(s.isCorrectScore)csCount++;matches.add(s.matchId);matches.add(mkKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+       legs.push(s);if(s.isCorrectScore)csCount++;if(s.isStat)statCount++;matches.add(s.matchId);matches.add(mkKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
        if(total>=target.min&&legs.length>=target.legs[0])break;
        if(legs.length>=maxLegs)break;
      }
@@ -1034,15 +1046,16 @@ async function buildMaximum500(){try{
  const teamsOf=s=>String(s.match).split(" x ").map(x=>cleanTeamName(x));
  const tryBuild=(noise,maximiseOdd)=>{
    const ordered=[...candidates].map(s=>({s,key:(maximiseOdd?Math.log(s.odd):Math.log(s.odd)/Math.max(.05,-Math.log(s.prob)))+rng()*noise})).sort((a,b)=>b.key-a.key).map(x=>x.s);
-   const legs=[],teams=new Set(),leagues={};let total=1,prob=1,drawLegs=0;
+   const legs=[],teams=new Set(),leagues={};let total=1,prob=1,drawLegs=0,statLegs=0;
    for(const s of ordered){
      if(legs.length>=14)break;
      if(s.isDraw&&drawLegs>=2)continue;
+     if(s.isStat&&statLegs>=3)continue;
      if(!maximiseOdd&&total>=500)break;
      const ts=teamsOf(s);
      if(ts.some(t=>teams.has(t)))continue;
      if((leagues[s.league]||0)>=3)continue;
-     legs.push(s);if(s.isDraw)drawLegs++;ts.forEach(t=>teams.add(t));leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+     legs.push(s);if(s.isDraw)drawLegs++;if(s.isStat)statLegs++;ts.forEach(t=>teams.add(t));leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
    }
    return{legs,total,prob};
  };
@@ -1170,7 +1183,7 @@ function liveMarkets(g){
  const matrix=scoreMatrix(rh,ra);let normSum=0;matrix.forEach(r=>r.forEach(v=>normSum+=v));
  const sumWhere=fn=>{let x=0;matrix.forEach((row,h)=>row.forEach((p,a)=>{if(fn(h,a))x+=p}));return x/normSum};
  const state=`${g.clockLabel} · ${g.home} ${g.scoreH}-${g.scoreA} ${g.away}`;
- const fundamento=`${state}; restam ~${Math.round(g.remaining)} min; golos esperados no resto ${rh.toFixed(2).replace(".",",")}–${ra.toFixed(2).replace(".",",")} (Poisson, ${ctx.confidence}: pré-jogo ${pct(fair[0])}/${g.sport==="hockey"?"—":pct(fair[1])}/${pct(fair[2])})${diff!==0?"; ajuste de estado: quem perde ataca mais, quem ganha gere":""}. Cartões/expulsões não vêm na fonte live.`;
+ const fundamento=`${state}; restam ~${Math.round(g.remaining)} min; golos esperados no resto ${rh.toFixed(2).replace(".",",")}–${ra.toFixed(2).replace(".",",")} (Poisson, ${ctx.confidence}: pré-jogo ${pct(fair[0])}/${g.sport==="hockey"?"—":pct(fair[1])}/${pct(fair[2])})${diff!==0?"; ajuste de estado: quem perde ataca mais, quem ganha gere":""}. Expulsões não vêm na fonte live.`;
  const mk=(market,label,prob)=>({matchId:g.id,match:`${g.home} x ${g.away}`,league:g.leagueLabel,market,label,
   prob:clamp(prob,.01,.99),odd:1/clamp(prob,.01,.99),state,fundamento,confidence:ctx.confidence,known:ctx.known,minute:g.minute,remaining:g.remaining,sport:g.sport});
  const list=[];
