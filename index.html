@@ -459,7 +459,7 @@ function adjustedProbabilities(m){
  const exps=logits.map(Math.exp),sum=exps.reduce((a,b)=>a+b,0);return exps.map(x=>x/sum);
 }
 
-async function loadData(){
+async function loadData(){try{
  $("status").textContent="A carregar jogos, odds e Moneyway...";
  await loadMoneyway();
  const espnDates=[...Array(3)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d.toISOString().slice(0,10).replace(/-/g,"")});
@@ -525,6 +525,7 @@ async function loadData(){
  selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway).map(m=>m.id));
  $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · ESPN: +${espnAdded} jogos de mais ligas · Moneyway: ${moneywayData.matches?.length||0} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
  renderLeagues();renderGames();
+}catch(e){$("status").textContent="Erro a carregar: "+(e&&e.message?e.message:e)}
 }
 function dayMatches(){
  const now=new Date(),start=new Date(now);start.setHours(0,0,0,0);
