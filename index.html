@@ -142,6 +142,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
   <div class="card">
     <h2>Múltipla LIVE 🔴</h2>
     <p>Jogos a decorrer agora (futebol + NHL), das fontes sem chave. As probabilidades são recalculadas pelo estado atual — resultado, minuto/tempo restante e contexto pré-jogo — com modelo Poisson do tempo que falta. Odds <strong>estimadas</strong> pelo modelo: confirma sempre a odd live na casa, porque muda a cada lance. Sem repetir jogos na múltipla.</p>
+    <p class="note">📺 <strong>Onde ver:</strong> cada jogo live tem botões para streams legais em Portugal — <strong>Betclic TV</strong> e <strong>Betano LiveStream</strong> (exigem conta; Betclic pede saldo ou aposta nas últimas 24h, Betano pede saldo/aposta recente) e pesquisa do canal oficial (RTP/Sport TV/DAZN). A <strong>Bettilt não tem licença do SRIJ</strong> e está bloqueada em Portugal, por isso não há link direto para ela aqui — usa as alternativas licenciadas. Sem streams piratas nem vídeo embutido.</p>
     <p id="liveStatus" class="status">A procurar jogos live...</p>
     <label class="check"><input type="checkbox" id="liveAuto" checked><span>Atualização automática a cada 60 segundos</span></label>
     <button class="primary" id="liveBtn" type="button">ATUALIZAR LIVE AGORA</button>
@@ -1108,6 +1109,15 @@ function liveMarkets(g){
  list.push(mk("Equipa marca mais um",`${g.away} marca mais um golo`,sumWhere((h,a)=>a>0)));
  return list;
 }
+
+function liveWatchLinks(g){
+ const q=encodeURIComponent(`${g.home} ${g.away} transmissão direto canal oficial RTP Sport TV DAZN`);
+ const qb=encodeURIComponent(`site:betclic.pt ${g.home} ${g.away}`);
+ const qn=encodeURIComponent(`site:betano.pt ${g.home} ${g.away} ao vivo`);
+ const btn=(href,label)=>`<a href="${href}" target="_blank" rel="noopener" style="display:inline-block;margin:4px 6px 4px 0;padding:8px 12px;border-radius:10px;background:var(--orange,#f97316);color:#fff;font-weight:700;text-decoration:none">${label}</a>`;
+ return `<p>${btn("https://www.betclic.pt/","▶ Ver na Betclic TV (conta+saldo)")}${btn("https://www.betano.pt/","▶ Ver na Betano LiveStream (conta+saldo)")}${btn("https://www.google.com/search?q="+q,"Ver live (oficial) — canal")}</p>
+ <p class="note">Procurar este jogo: <a href="https://www.google.com/search?q=${qb}" target="_blank" rel="noopener">na Betclic</a> · <a href="https://www.google.com/search?q=${qn}" target="_blank" rel="noopener">na Betano</a>. A transmissão depende dos direitos de cada competição; Liga Portugal não está nas streams das casas (é dos canais de TV). Exige conta nas casas licenciadas.</p>`;
+}
 function liveEligible(s){
  return s.known&&s.prob>=0.42&&s.prob<=0.74&&s.odd>=1.35&&s.remaining>=8&&!/Sem mais golos/.test(s.label);
 }
@@ -1126,7 +1136,7 @@ async function refreshLive(){
    return `<div class="card"><h3>🔴 ${esc(g.home)} ${g.scoreH}-${g.scoreA} ${esc(g.away)} <small>· ${esc(g.clockLabel)} · ${esc(g.leagueLabel)} · fonte ${esc(g.source)}</small></h3>
    <table><thead><tr><th>Mercado live</th><th>Seleção</th><th>Prob. modelo</th><th>Odd estimada*</th></tr></thead><tbody>
    ${top.map(s=>`<tr><td>${esc(s.market)}</td><td>${esc(s.label)}</td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td></tr>`).join("")}
-   </tbody></table><p class="note">${esc(top[0].fundamento)} *Odd estimada pelo modelo — confirma a odd live na casa.</p></div>`;
+   </tbody></table><p class="note">${esc(top[0].fundamento)} *Odd estimada pelo modelo — confirma a odd live na casa.</p>${liveWatchLinks(g)}</div>`;
   }).join("");
   const bestPerGame=analysedLive.map(({markets})=>markets.filter(liveEligible).sort((a,b)=>b.prob-a.prob)[0]).filter(Boolean)
    .sort((a,b)=>b.prob-a.prob);
