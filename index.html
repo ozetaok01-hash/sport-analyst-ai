@@ -93,7 +93,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
     <h2>Jogos disponíveis</h2>
     <p id="status" class="status">A carregar jogos e odds...</p>
     <div class="row">
-      <label>Dia<select id="day"><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="day2">Depois de amanhã</option><option value="next">Próximos jogos</option></select></label>
+      <label>Dia<select id="day"><option value="today">Hoje</option><option value="tomorrow">Amanhã</option><option value="day2">Depois de amanhã</option><option value="next">Vários dias (múltiplas mistas)</option></select></label>
       <label>Procurar qualquer jogo<input id="search" placeholder="Equipa, jogo ou liga — qualquer dia"></label>
     </div>
     <p class="note">Odds de referência: <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Flashscore Odds</a> (Betano, Betclic, Solverde e bwin).</p><h3 style="margin-top:18px">Ligas</h3>
@@ -749,7 +749,7 @@ function labelDays(){
  const fmt=d=>d.toLocaleDateString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit"});
  const today=new Date(),tomorrow=new Date(),day2=new Date();
  tomorrow.setDate(today.getDate()+1);day2.setDate(today.getDate()+2);
- const labels={today:`Hoje · ${fmt(today)}`,tomorrow:`Amanhã · ${fmt(tomorrow)}`,day2:`Depois de amanhã · ${fmt(day2)}`,next:"Próximos jogos"};
+ const labels={today:`Hoje · ${fmt(today)}`,tomorrow:`Amanhã · ${fmt(tomorrow)}`,day2:`Depois de amanhã · ${fmt(day2)}`,next:"Vários dias"};
  [...$("day").options].forEach(o=>o.textContent=labels[o.value]||o.textContent);
 }
 labelDays();
