@@ -595,7 +595,7 @@ async function analyseSelected(){
  const matches=allMatches.filter(m=>selectedGames.has(m.id)&&m.status!=="FT"&&fairProbabilities(m));
  $("analysisIntro").textContent="A calcular automaticamente forma, objetivo, rotação, disponibilidade, descanso, mood, encaixe tático e tendência para empate...";
  showTab("analysis");
- await loadContext(matches);
+ try{await Promise.race([loadContext(matches),new Promise(r=>setTimeout(r,8000))])}catch(e){}
  matches.forEach(m=>{m._factors=null});
  analysed=matches.map(m=>({match:m,selections:marketsFor(m),factors:automaticFactors(m)}));analysedDay=$("day").value;
  renderGames();
