@@ -636,6 +636,7 @@ async function analyseSelected(){try{
  showTab("analysis");
 }
 let variantLevel=0;
+function matchKey(s){const parts=String(s.match).split(" x ");return parts.map(x=>cleanTeamName(x).split(" ").filter(t=>t.length>=4).sort().join(" ")).join("|")+"|"+String(s.kickoff).slice(0,10)}
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 async function buildMultiples(){
  if(!analysed.length||analysedDay!==$("day").value)await analyseSelected();
@@ -676,7 +677,7 @@ async function buildMultiples(){
  // Jogos distintos disponíveis: sem reservar jogos para as múltiplas seguintes,
  // as primeiras consumiam quase todos e a última ficava sem jogos (ex.: 19 jogos
  // em 18/12 davam só 4 múltiplas normais, mesmo cabendo 5 sem repetir jogos).
- const availableMatches=new Set(pool.map(s=>norm(s.match)+"|"+String(s.kickoff).slice(0,10))).size;
+ const availableMatches=new Set(pool.map(s=>matchKey(s))).size;
  const poolMinOdd=Math.min(...pool.map(s=>s.odd)),poolMaxOdd=Math.max(...pool.map(s=>s.odd));
  const totalMinLegs=targets.reduce((a,t)=>a+t.legs[0],0);
  for(let ti=0;ti<targets.length;ti++){
@@ -698,7 +699,7 @@ async function buildMultiples(){
      const legs=[],matches=new Set(),leagues={};
      let total=1,prob=1;
      for(const s of shuffled){
-       const matchKey=norm(s.match)+"|"+String(s.kickoff).slice(0,10);
+       const matchKey=matchKey(s);
        if(matches.has(s.matchId)||matches.has(matchKey)||usedMatchKeys.has(matchKey)||usedMatchKeys.has(s.matchId))continue;
        if((leagues[s.league]||0)>=4)continue;
        if(total*s.odd>target.max)continue;
@@ -718,7 +719,7 @@ async function buildMultiples(){
      const objective=Math.log(prob)-(legs.filter(s=>!s.real).length*.015)+rng()*variantLevel*.25;
      if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
    }
-   if(best){usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(norm(s.match)+"|"+String(s.kickoff).slice(0,10))});results.push(best)}
+   if(best){usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s))});results.push(best)}
  }
  $("multiplesList").innerHTML=results.length?results.map(r=>`
   <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
