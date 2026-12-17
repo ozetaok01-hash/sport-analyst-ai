@@ -638,7 +638,7 @@ async function analyseSelected(){try{
 let variantLevel=0;
 function matchKey(s){const parts=String(s.match).split(" x ");return parts.map(x=>cleanTeamName(x).split(" ").filter(t=>t.length>=4).sort().join(" ")).join("|")+"|"+String(s.kickoff).slice(0,10)}
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-async function buildMultiples(){
+async function buildMultiples(){try{
  if(!analysed.length||analysedDay!==$("day").value)await analyseSelected();
  const includeEstimated=$("includeEstimated").checked;
  const mode=$("multipleMode")?$("multipleMode").value:"normal";
@@ -730,6 +730,7 @@ async function buildMultiples(){
   </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar estas múltiplas. Seleciona mais ligas ou jogos.</p>";
  if(results.length<5&&results.length>0)$("multiplesList").innerHTML+=`<p class="note">Só foi possível montar ${results.length} múltipla(s) com os jogos selecionados. Adiciona mais ligas/jogos para completar as cinco.</p>`;
  showTab("multiples");
+}catch(e){$("multiplesList").innerHTML="<p>Erro a montar múltiplas: "+esc(e&&e.message?e.message:e)+"</p>";showTab("multiples")}
 }
 
 $("day").onchange=()=>{
