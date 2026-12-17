@@ -699,8 +699,8 @@ async function buildMultiples(){try{
      const legs=[],matches=new Set(),leagues={};
      let total=1,prob=1;
      for(const s of shuffled){
-       const matchKey=matchKey(s);
-       if(matches.has(s.matchId)||matches.has(matchKey)||usedMatchKeys.has(matchKey)||usedMatchKeys.has(s.matchId))continue;
+       const mkKey=matchKey(s);
+       if(matches.has(s.matchId)||matches.has(mkKey)||usedMatchKeys.has(mkKey)||usedMatchKeys.has(s.matchId))continue;
        if((leagues[s.league]||0)>=4)continue;
        if(total*s.odd>target.max)continue;
        // Não pintar a múltipla num canto: ainda têm de caber as seleções mínimas
@@ -708,7 +708,7 @@ async function buildMultiples(){try{
        const stillNeeded=target.legs[0]-legs.length-1;
        if(stillNeeded>0&&total*s.odd*Math.pow(poolMinOdd,stillNeeded)>target.max)continue;
        if(total*s.odd*Math.pow(poolMaxOdd,maxLegs-legs.length-1)<target.min)continue;
-       legs.push(s);matches.add(s.matchId);matches.add(matchKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+       legs.push(s);matches.add(s.matchId);matches.add(mkKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
        if(total>=target.min&&legs.length>=target.legs[0])break;
        if(legs.length>=maxLegs)break;
      }
