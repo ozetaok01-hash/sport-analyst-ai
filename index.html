@@ -134,7 +134,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
 </main>
 
 <footer>
-  Fontes: ESPN (todas as ligas) e AsianScore para jogos/odds 1X2 · Arbworld/Betfair Exchange para Moneyway · ESPN para forma, classificação e disponibilidade quando disponível · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
+  Fontes sem chave: ESPN (todas as ligas) e AsianScore para jogos/odds 1X2 · Arbworld/Betfair Exchange para Moneyway · TheSportsDB para confirmar jogos/resultados · BBC Sport e Sky Sports (RSS) para notícias das equipas · ESPN para forma, classificação e disponibilidade quando disponível · API-SPORTS fica só como referência (exige chave, não é usada) · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
   Mercados derivados são estimativas Poisson do modelo. Confirma sempre onzes, lesões, rotações e odds atuais. 18+ · <a href="privacy.html">Privacidade</a>
 </footer>
 </div>
@@ -148,7 +148,7 @@ const catalogLeagues=[...popularLeagues,...Object.values(leagueNames).filter(x=>
 function leagueRank(l){const i=popularLeagues.indexOf(l);return i<0?popularLeagues.length:i}
 function sortLeagues(a,b){return leagueRank(a)-leagueRank(b)||a.localeCompare(b,"pt")}
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],analysedDay="",seed=Date.now()%100000;
-let contextData={standings:{},injuries:{},forms:{},news:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
+let contextData={standings:{},injuries:{},forms:{},news:{},extraNews:[],sportsDb:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
 const leagueCodeByName={"Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","Süper Lig":"tur.1","MLS":"usa.1","Championship":"eng.2","League One":"eng.3","League Two":"eng.4","Segunda Division":"esp.2","Serie B":"ita.2","2. Bundesliga":"ger.2","3. Liga":"ger.3","Jupiler Pro League":"bel.1","Swiss Super League":"sui.1","Greek Super League":"gre.1","Romania Liga I":"rou.1","Croatia HNL":"cro.1","Hungary NB I":"hun.1","Ekstraklasa":"pol.1","A-League":"aus.1","J1 League":"jpn.1","Primera A":"col.1","Primera Nacional":"arg.2","Czech FNL":"cze.2"};
 function canonicalLeague(name){const code=leagueCodeByName[name];return code&&leagueNames[code]?leagueNames[code]:name}
 // Nomes de competição tal como a ESPN os escreve no scoreboard "all" -> [código, nome PT]
@@ -345,6 +345,7 @@ async function loadContext(matches){
      });
    }).catch(()=>{})));
  });
+ jobs.push(loadExtraSources(matches));
  await Promise.allSettled(jobs);
 }
 
@@ -361,6 +362,30 @@ function findMoneyway(m){
 }
 async function loadMoneyway(){
  try{moneywayData=await fetchJson("moneyway.json")}catch(e){moneywayData={matches:[],updatedAt:null}}
+}
+// Fontes extra sem chave: BBC Sport e Sky Sports (RSS via rss2json, porque os feeds
+// diretos não enviam CORS) e TheSportsDB (chave de teste pública "123", CORS aberto).
+// Tudo com timeout curto e falha silenciosa: nunca bloqueiam arranque nem análise.
+async function loadExtraSources(matches){
+ const jobs=[];
+ const feeds=[["BBC Sport","https://feeds.bbci.co.uk/sport/football/rss.xml"],["Sky Sports","https://www.skysports.com/rss/12040"]];
+ feeds.forEach(([source,url])=>jobs.push(fetchJson("https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent(url)).then(d=>{
+   (d.items||[]).forEach(it=>contextData.extraNews.push({headline:it.title||"",description:String(it.description||"").replace(/<[^>]+>/g," "),link:it.link||"",source,published:it.pubDate||""}));
+ }).catch(()=>{})));
+ const dates=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10)))].slice(0,3);
+ dates.forEach(date=>jobs.push(fetchJson(`https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${date}&s=Soccer`).then(d=>{
+   contextData.sportsDb[date]=d.events||[];
+ }).catch(()=>{})));
+ await Promise.allSettled(jobs);
+}
+function teamNewsItems(team,items){const clean=cleanTeamName(team);const tokens=clean.split(" ").filter(x=>x.length>2&&!["real","atletico","sporting","clube","united","city"].includes(x));const key=tokens.sort((a,b)=>b.length-a.length)[0]||clean;return items.filter(a=>{const t=" "+norm(a.headline+" "+a.description)+" ";return clean&&t.includes(" "+clean+" ")||key&&t.includes(" "+key+" ")})}
+function extraNewsFor(m){return [...teamNewsItems(m.home,contextData.extraNews),...teamNewsItems(m.away,contextData.extraNews)]}
+function findSportsDb(m){
+ const date=String(m.kickoffAt).slice(0,10),home=cleanTeamName(m.home),away=cleanTeamName(m.away);
+ return (contextData.sportsDb[date]||[]).find(ev=>{
+   const h=cleanTeamName(ev.strHomeTeam),a=cleanTeamName(ev.strAwayTeam);
+   return h&&a&&(h===home||h.includes(home)||home.includes(h))&&(a===away||a.includes(away)||away.includes(a));
+ })||null;
 }
 function automaticFactors(m){
  if(m._factors&&m._contextSignature===contextLoadedFor)return m._factors;
@@ -408,8 +433,8 @@ function automaticFactors(m){
  const h2hMatches=allMatches.filter(x=>x.status==="FT"&&new Date(x.kickoffAt).getTime()<new Date(m.kickoffAt).getTime()&&((norm(x.home)===norm(m.home)&&norm(x.away)===norm(m.away))||(norm(x.home)===norm(m.away)&&norm(x.away)===norm(m.home)))).slice(-5);
  let h2hValue=0;h2hMatches.forEach(x=>{const homeIsCurrent=norm(x.home)===norm(m.home);const gf=homeIsCurrent?x.scoreH:x.scoreA,ga=homeIsCurrent?x.scoreA:x.scoreH;if(gf!==null&&ga!==null)h2hValue+=gf>ga?1:gf<ga?-1:0});
  h2hValue=h2hMatches.length?clamp(h2hValue/h2hMatches.length*3,-5,5):0;
- const newsItems=contextData.news[code]||[];
- const teamNews=team=>{const clean=cleanTeamName(team);const tokens=clean.split(" ").filter(x=>x.length>2&&!["real","atletico","sporting","clube","united","city"].includes(x));const key=tokens.sort((a,b)=>b.length-a.length)[0]||clean;return newsItems.filter(a=>{const t=" "+norm(a.headline+" "+a.description)+" ";return clean&&t.includes(" "+clean+" ")||key&&t.includes(" "+key+" ")})};
+ const newsItems=[...(contextData.news[code]||[]).map(a=>({...a,source:"ESPN"})),...contextData.extraNews];
+ const teamNews=team=>teamNewsItems(team,newsItems);
  const signalScore=items=>{let v=0;items.forEach(a=>{const t=norm(a.headline+" "+a.description);
    if(/\b(injur\w*|lesion\w*|suspend\w*|doubt\w*|duvida\w*|miss\w*|ruled out)\b/.test(t))v-=1;
    if(/\b(return\w*|fit|regress\w*|recuper\w*)\b/.test(t))v+=1;
@@ -417,7 +442,7 @@ function automaticFactors(m){
    if(/\b(win|victory|confidence|vitoria|confianca)\b/.test(t))v+=.5;});return v};
  const homeNews=teamNews(m.home),awayNews=teamNews(m.away);
  const insider=clamp((signalScore(homeNews)-signalScore(awayNews))*1.2,-5,5);
- const insiderDetail=(homeNews.length||awayNews.length)?`Sinais públicos recentes: ${[...homeNews,...awayNews].slice(0,3).map(a=>a.headline).join(" · ")}`:"Sem sinais públicos/insider verificáveis nas notícias da liga; fator neutro, sem rumores inventados.";
+ const insiderDetail=(homeNews.length||awayNews.length)?`Sinais públicos recentes (ESPN/BBC/Sky, peso baixo): ${[...homeNews,...awayNews].slice(0,3).map(a=>(a.source?a.source+": ":"")+a.headline).join(" · ")}`:"Sem sinais públicos/insider verificáveis nas notícias da liga; fator neutro, sem rumores inventados.";
  const factors=[
   {name:"Moneyway (dinheiro matched)",value:moneywayValue,weight:.08,confidence:moneywayConfidence,detail:moneywayDetail},
   {name:"Desempenho e forma",value:quality,weight:.30,confidence:(homeRecord||espn.homeForm)?"média/alta":"baixa",detail:`Registo ${m.homeRecord||espn.homeRecord||"—"} vs ${m.awayRecord||espn.awayRecord||"—"}; forma ${espn.homeForm||"—"} vs ${espn.awayForm||"—"}.`},
@@ -619,7 +644,8 @@ async function analyseSelected(){try{
   ${row("Sequência",hh.streak,ah.streak)}
   ${row("Descanso / próximo jogo",fmt(hh.restDays,1)+"d / "+fmt(hh.nextDays,1)+"d",fmt(ah.restDays,1)+"d / "+fmt(ah.nextDays,1)+"d")}
   </tbody></table><p class="note">Fatores: ${x.factors.filter(f=>f.weight>0).map(f=>esc(f.name)+" "+(f.value>0?"+":"")+f.value.toFixed(1)).join(" · ")}</p>${(()=>{const mwRaw=findMoneyway(m),mw=(mwRaw&&Array.isArray(mwRaw.shares)&&mwRaw.shares.length===3&&mwRaw.shares.every(v=>Number.isFinite(v)))?mwRaw:null,fair=fairProbabilities(m),model=x.selections.filter(sel=>sel.market==="1X2");const mp=["1 · ","X · ","2 · "].map(prefix=>{const sel=model.find(z=>z.label.startsWith(prefix));return sel&&Number.isFinite(sel.prob)?sel.prob:null});
- const sources=[m.oddsProvider||"odds",m.fairProbabilities?"TipsAudit":"",mw?"Moneyway Betfair":"",hs||as?"classificação ESPN":"",hh.played||ah.played?"forma ESPN":""].filter(Boolean);
+ const sdb=findSportsDb(m),xnews=extraNewsFor(m);
+ const sources=[m.oddsProvider||"odds",m.fairProbabilities?"TipsAudit":"",mw?"Moneyway Betfair":"",hs||as?"classificação ESPN":"",hh.played||ah.played?"forma ESPN":"",sdb?"TheSportsDB":"",...[...new Set(xnews.map(a=>a.source))]].filter(Boolean);
  const agree=mw&&fair?Math.max(0,100-Math.round((Math.abs(mw.shares[0]-fair[0])+Math.abs(mw.shares[1]-fair[1])+Math.abs(mw.shares[2]-fair[2]))*50)):null;
  const agreeModel=mw&&mp.every(v=>v!==null)?Math.max(0,100-Math.round((Math.abs(mw.shares[0]-mp[0])+Math.abs(mw.shares[1]-mp[1])+Math.abs(mw.shares[2]-mp[2]))*50)):null;
  const mwDiv=mw&&mp.every(v=>v!==null)?mw.shares.map((v,i)=>(v-mp[i])*100):null;
@@ -629,7 +655,7 @@ async function analyseSelected(){try{
  const sim=(()=>{let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};const pois=l=>{let k=0,pr=Math.exp(-l),sum=pr,u=rnd();while(u>sum){k++;pr*=l/k;sum+=pr}return k};const lh=top?top.expectedHomeGoals||1.3:1.3,la=top?top.expectedAwayGoals||1.1:1.1;let hw=0,dr=0,aw=0,btts=0,htd=0,cb=0;for(let i=0;i<10000;i++){const h=pois(lh),a=pois(la),hh2=pois(lh/2.25),aa2=pois(la/2.25);if(h>a)hw++;else if(h===a)dr++;else aw++;if(h>0&&a>0)btts++;if(hh2===aa2)htd++;if((hh2<aa2&&h>a)||(aa2<hh2&&a>h))cb++}return{lh,la,hw:hw/10000,dr:dr/10000,aw:aw/10000,btts:btts/10000,htd:htd/10000,cb:cb/10000}})();
  const evaluation=`<p class="note"><strong>Avaliação avançada:</strong> xG estimado ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · Monte Carlo 10.000 jogos: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)} · empate ao intervalo ${pct(sim.htd)} · virada ${pct(sim.cb)}. Critérios aplicados: xG/xGA e qualidade de oportunidades (proxy por golos/remates estimados), evolução 5 jogos, tática/encaixe, jogadores/ausências quando há dados, psicologia/objetivo, mercado/Moneyway vs probabilidade estimada e critérios específicos por mercado. Sem dados fiáveis de xG individual, minutos ou odds de abertura, esses pontos ficam neutros e não são inventados.</p>`;
  const conclusion=top?`<p class="note"><strong>Conclusão JG:</strong> seleção mais fundamentada: <strong>${esc(top.label)}</strong> (${pct(top.prob)}, odd ${odd(top.odd)}). Fundamento: ${esc(top.rationale||"desempenho e contexto")}.</p>`:"";
- return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`:"Modelo JG 1/X/2: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a></p>`})()}</details>`}).join("");
+ return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`:"Modelo JG 1/X/2: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}.${sdb?` · TheSportsDB confirma o jogo (${esc(sdb.strLeague||"")}${sdb.intHomeScore!==null&&sdb.intHomeScore!==undefined&&sdb.intHomeScore!==""?`, resultado registado ${esc(sdb.intHomeScore)}-${esc(sdb.intAwayScore)}`:""})`:""}${xnews.length?` · Notícias BBC/Sky sobre as equipas: ${xnews.slice(0,2).map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.source)}: ${esc(a.headline)}</a>`).join(" · ")}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(m.home+" "+m.away+" convocatória lesões site oficial clube competição")}" target="_blank" rel="noopener">Confirmar convocatórias/lesões em fonte oficial</a></p>`})()}</details>`}).join("");
  $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado na pontuação com peso pequeno (0,08), sem dominar desempenho/objetivo.</p>`+table("Seleções mais fortes pelo desempenho e contexto",bestProb)+table("Maior possibilidade de empate",draws)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
  }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
  showTab("analysis");
