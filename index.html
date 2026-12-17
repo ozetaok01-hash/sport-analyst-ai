@@ -163,7 +163,7 @@ function pct(x){return (x*100).toFixed(1).replace(".",",")+"%"}
 function odd(x){return Number(x).toFixed(2)}
 function leagueLabel(m){return leagueNames[m.leagueCode]||m.leagueCode||m.league||"Futebol"}
 function fmtTime(iso){const d=new Date(iso);return d.toLocaleString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
-async function fetchJson(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function fetchJson(url){const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
 function showTab(name){
  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  ["games","analysis","multiples"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));
@@ -325,7 +325,7 @@ function injuryCount(code,team){
  return found?count:0;
 }
 async function loadContext(matches){
- const codes=[...new Set(matches.map(leagueCode).filter(Boolean))].slice(0,28);
+ const codes=[...new Set(matches.map(leagueCode).filter(Boolean))].slice(0,12);
  const dates=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10).replaceAll("-","")))];
  const signature=codes.join(",")+"|"+dates.join(",");
  if(signature===contextLoadedFor)return;
