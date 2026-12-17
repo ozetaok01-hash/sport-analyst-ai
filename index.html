@@ -635,6 +635,7 @@ async function analyseSelected(){try{
  }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
  showTab("analysis");
 }
+let variantLevel=0;
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 async function buildMultiples(){
  if(!analysed.length||analysedDay!==$("day").value)await analyseSelected();
@@ -692,7 +693,7 @@ async function buildMultiples(){
    const iterations=pool.length>800?700:pool.length>400?1800:4000;
    for(let iter=0;iter<iterations;iter++){
      const shuffled=[...pool];
-     shuffled.forEach(s=>{s._key=s.score*.35-Math.abs(Math.log(s.odd/desiredOdd))*1.2+rng()*.45});
+     shuffled.forEach(s=>{s._key=s.score*.35-Math.abs(Math.log(s.odd/desiredOdd))*1.2+rng()*(.45+variantLevel*.35)});
      shuffled.sort((a,b)=>b._key-a._key);
      const legs=[],matches=new Set(),leagues={};
      let total=1,prob=1;
@@ -714,7 +715,7 @@ async function buildMultiples(){
      const signature=legs.map(s=>s.matchId+s.label).sort().join("|");
      if(usedSignatures.has(signature))continue;
      const ev=total*prob;
-     const objective=Math.log(prob)-(legs.filter(s=>!s.real).length*.015);
+     const objective=Math.log(prob)-(legs.filter(s=>!s.real).length*.015)+rng()*variantLevel*.25;
      if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
    }
    if(best){usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(norm(s.match)+"|"+String(s.kickoff).slice(0,10))});results.push(best)}
@@ -740,8 +741,8 @@ $("search").oninput=renderGames;
 $("allLeagues").onclick=()=>{selectedLeagues=new Set([...catalogLeagues,...dayMatches().map(m=>m.leagueLabel)]);syncSelectedGames();renderLeagues();renderGames()};
 $("noLeagues").onclick=()=>{selectedLeagues.clear();syncSelectedGames();renderLeagues();renderGames()};
 $("analyseBtn").onclick=analyseSelected;
-$("buildBtn").onclick=buildMultiples;
-$("rebuildBtn").onclick=()=>{seed=Date.now()%100000;buildMultiples()};
+$("buildBtn").onclick=()=>{variantLevel=0;buildMultiples()};
+$("rebuildBtn").onclick=()=>{seed=Date.now()%100000;variantLevel=Math.min(5,variantLevel+1);buildMultiples()};
 function labelDays(){
  const fmt=d=>d.toLocaleDateString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit"});
  const today=new Date(),tomorrow=new Date(),day2=new Date();
