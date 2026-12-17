@@ -128,7 +128,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
   <div class="card">
     <h2>5 múltiplas analisadas</h2>
     <p>Análise própria, sem copiar tips: desempenho, para o que jogam, calendário, rotação, lesões/castigos, mood e encaixe. Ordenadas da mais segura para a mais agressiva. Sem limites mínimos/máximos de odd, sem repetir jogos dentro da múltipla nem entre múltiplas.</p>
-    <label>Tipo de múltiplas<select id="multipleMode"><option value="normal" selected>Normais fundamentadas</option><option value="includeCorrectScores">Incluir resultados corretos (máx. 2 por múltipla)</option><option value="onlyCorrectScores">Só resultados corretos</option><option value="onlyDraws">Só empates</option></select></label><p class="note">Resultados corretos são escolhidos pela prestação das equipas e por tudo o que influencia o resultado — forma, ataque/defesa, xG estimado, objetivo, rotação, lesões/castigos, calendário, casa/fora, mood e cruzamento de fontes. As odds não definem a seleção: são só referência, com odd estimada a confirmar na casa. Mercados inspirados na estrutura Betano/Betclic, com probabilidades próprias do JG Tips.</p><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
+    <label>Tipo de múltiplas<select id="multipleMode"><option value="normal" selected>Normais fundamentadas</option><option value="includeCorrectScores">Incluir resultados corretos (máx. 2 por múltipla)</option><option value="onlyCorrectScores">Só resultados corretos</option><option value="onlyDraws">Só empates</option></select></label><p class="note">Resultados corretos são escolhidos pela prestação das equipas e por tudo o que influencia o resultado — forma, ataque/defesa, xG estimado, objetivo, rotação, lesões/castigos, calendário, casa/fora, mood e cruzamento de fontes. As odds não definem a seleção: são só referência, com odd estimada a confirmar na casa. Mercados inspirados na estrutura Betano/Betclic, com probabilidades próprias do JG Tips.</p><div id="calibrationPanel"></div><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
     <button class="primary" id="rebuildBtn" type="button">GERAR OUTRA COMBINAÇÃO</button>
   </div>
   <div class="card">
@@ -381,7 +381,9 @@ function marketsFor(m){
    if(s.isDraw&&m._drawContext)s.rationale="Empate contextual (equilíbrio/objetivo/calendário/rotação/ausências, nunca só pela odd): "+m._drawContext.detail;
    if(s.isCorrectScore)s.rationale=s.csRationale;
    s.foundation=s.isCorrectScore?2:weakMarkets.includes(s.market)?0:["Cantos","Cartões","Remates","Remates da equipa","Remates à baliza","Cantos da equipa"].includes(s.market)?1:2;
-   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.18+(s.isDraw&&s.drawProb?Math.max(0,(s.drawProb-.26))*2.5:0);});
+   s.probRaw=s.prob;s.prob=clamp(.78*s.prob+.22*(s.isDraw?.26:s.isCorrectScore?.10:.50),.01,.92);if(!s.real)s.odd=1/s.prob;
+   s.confidence=m._risk?m._risk.confidence:"baixa";s.riskNotes=m._risk?m._risk.notes:[];
+   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.22-(m._risk?m._risk.penalty:0)-(s.confidence==="baixa"?.35:0)+(s.isDraw&&s.drawProb?Math.max(0,(s.drawProb-.30))*2.5:0);});
  return list;
 }
 
@@ -616,19 +618,27 @@ function automaticFactors(m){
  const absencesBoth=(hi!==null&&ai!==null)?Math.min(1,(hi+ai)/8):0;
  const congestionBoth=((hh.restDays!==null&&hh.restDays<3?1:0)+(ah.restDays!==null&&ah.restDays<3?1:0)+(hh.nextDays!==null&&hh.nextDays<=3?1:0)+(ah.nextDays!==null&&ah.nextDays<=3?1:0))/4;
  const h2hDraws=h2hMatches.length?h2hMatches.filter(x=>x.scoreH!==null&&x.scoreH===x.scoreA).length/h2hMatches.length:.25;
- const drawProb=clamp(.22+(drawRate-.25)*.35+balance*.05+pressureBoth*.035+lowScoring*.04+rotationBoth*.025+absencesBoth*.02+congestionBoth*.02+(h2hDraws-.25)*.05-Math.abs(mood)*.004,.14,.42);
- m._drawContext={prob:drawProb,detail:`Empate calculado sem odds: equilíbrio ${pct(balance)}, pressão/objetivo dos dois ${pct(pressureBoth)}, taxa de empates ${pct(drawRate)}, rotação dos dois ${pct(rotationBoth)}, ausências/castigos registados ${hi===null||ai===null?"sem dados":hi+ai}, congestionamento ${pct(congestionBoth)}, perfil de golos ${hh.gf===null?"sem dados":"baixo/moderado conforme GF/GA recentes"}, H2H empates ${pct(h2hDraws)}.`};
+ const riskNotes=[];let riskPenalty=0;
+ if(isCup){riskPenalty+=.35;riskNotes.push("jogo europeu/taça: motivações assimétricas e possível última jornada de fase de liga")}
+ if(hs&&as&&isCup&&(hs.rank<=3||as.rank<=3||hs.rank>=hs.teams-2||as.rank>=as.teams-2)){riskPenalty+=.45;riskNotes.push("equipa possivelmente já apurada/eliminada: rotação e gestão de esforço")}
+ if(hi!==null&&hi>=3&&quality>0){riskPenalty+=.5;riskNotes.push("favorito da casa com muitas ausências/crise: confiança reduzida")}
+ if(ah.restDays!==null&&ah.restDays<3){riskPenalty+=.25;riskNotes.push("visitante com descanso curto/viagem")}
+ const dataPts=[homeRecord,awayRecord,hs,as,hh.games>=3?1:null,ah.games>=3?1:null,hi,ai].filter(x=>x!==null&&x!==undefined).length;
+ m._risk={penalty:riskPenalty,notes:riskNotes,confidence:dataPts>=6?"alta":dataPts>=4?"média":"baixa",dataPts};
+ const offImbalance=(hh.gf!==null&&ah.gf!==null)?Math.abs((hh.gf-hh.ga)-(ah.gf-ah.ga)):0;
+ const drawProb=clamp(.20+(drawRate-.25)*.3+balance*.04+pressureBoth*.03+lowScoring*.035+rotationBoth*.02+absencesBoth*.015+congestionBoth*.015+(h2hDraws-.25)*.04-Math.abs(mood)*.006-offImbalance*.03,.12,.40);
+ m._drawContext={prob:drawProb,offImbalance,detail:`Empate calculado sem odds: equilíbrio ${pct(balance)}, pressão/objetivo dos dois ${pct(pressureBoth)}, taxa de empates ${pct(drawRate)}, rotação dos dois ${pct(rotationBoth)}, ausências/castigos registados ${hi===null||ai===null?"sem dados":hi+ai}, congestionamento ${pct(congestionBoth)}, perfil de golos ${hh.gf===null?"sem dados":"baixo/moderado conforme GF/GA recentes"}, H2H empates ${pct(h2hDraws)}.`};
  factors.push({name:"Possibilidade de empate (sem odds)",value:clamp((drawProb-.26)*18,-5,5),weight:0,confidence:"média",detail:m._drawContext.detail});
  m._factors=factors;m._contextSignature=contextLoadedFor;return factors;
 }
 function adjustedProbabilities(m){
  const base=fairProbabilities(m);if(!base)return null;
- if(m.sport==="hockey"){const factors=automaticFactors(m);let shift=0;factors.forEach(f=>shift+=f.value/5*f.weight);shift=clamp(shift*.55,-.30,.30);
+ if(m.sport==="hockey"){const factors=automaticFactors(m);let shift=0;factors.forEach(f=>shift+=f.value/5*f.weight);shift=clamp(shift*.35,-.20,.20);
    const logits=[Math.log(Math.max(.001,base[0]))+shift,Math.log(Math.max(.001,base[2]))-shift];const exps=logits.map(Math.exp),sum=exps[0]+exps[1];return [exps[0]/sum,0,exps[1]/sum]}
  const factors=automaticFactors(m);
  let homeShift=0,drawShift=0;
  factors.forEach(f=>{if(f.name==="Tendência para empate")drawShift+=f.value/5*f.weight;else homeShift+=f.value/5*f.weight});
- homeShift=clamp(homeShift,-.55,.55);drawShift=clamp(drawShift,-.25,.25);
+ homeShift=clamp(homeShift*.55,-.32,.32);drawShift=clamp(drawShift*.6,-.15,.15); // calibração pós-17/12: shrinkage forte para o mercado/base rate
  const logits=base.map(x=>Math.log(Math.max(.001,x)));logits[0]+=homeShift;logits[2]-=homeShift;logits[1]+=drawShift;
  const exps=logits.map(Math.exp),sum=exps.reduce((a,b)=>a+b,0);return exps.map(x=>x/sum);
 }
@@ -842,6 +852,17 @@ async function analyseSelected(){try{
 let variantLevel=0;
 function matchKey(s){const parts=String(s.match).split(" x ");return parts.map(x=>cleanTeamName(x).split(" ").filter(t=>t.length>=4).sort().join(" ")).join("|")+"|"+String(s.kickoff).slice(0,10)}
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+function loadHistory(){try{return JSON.parse(localStorage.getItem("jgHistory")||"[]")}catch(e){return[]}}
+function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push({key,match:s.match,label:s.label,prob:s.prob,kickoff:s.kickoff,result:null})});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-500)))}catch(e){}}
+function settleHistory(){const h=loadHistory();let changed=false;h.forEach(x=>{if(x.result!==null)return;const m=allMatches.find(m=>m.status==="FT"&&`${m.home} x ${m.away}`===x.match);if(!m||m.scoreH===null)return;const L=x.label;let r=null;
+ if(L.startsWith("1 ·"))r=m.scoreH>m.scoreA;else if(L.startsWith("X ·")||L.startsWith("Empate possível"))r=m.scoreH===m.scoreA;else if(L.startsWith("2 ·"))r=m.scoreA>m.scoreH;
+ else if(/Mais de ([\d,]+) golos/.test(L))r=(m.scoreH+m.scoreA)>parseFloat(L.match(/Mais de ([\d,]+)/)[1].replace(",","."));
+ else if(/Menos de ([\d,]+) golos/.test(L))r=(m.scoreH+m.scoreA)<parseFloat(L.match(/Menos de ([\d,]+)/)[1].replace(",","."));
+ else if(L.includes("Ambas marcam · Sim"))r=m.scoreH>0&&m.scoreA>0;else if(L.includes("Ambas marcam · Não"))r=m.scoreH===0||m.scoreA===0;
+ if(r!==null){x.result=r?1:0;changed=true}});if(changed)try{localStorage.setItem("jgHistory",JSON.stringify(h))}catch(e){}return h}
+function renderCalibration(){const el=$("calibrationPanel");if(!el)return;const h=settleHistory().filter(x=>x.result!==null);
+ const buckets=[[0,.35],[.35,.5],[.5,.65],[.65,.8],[.8,1]].map(([a,b])=>{const v=h.filter(x=>x.prob>=a&&x.prob<b);return{label:`${Math.round(a*100)}–${Math.round(b*100)}%`,n:v.length,hit:v.length?v.reduce((t,x)=>t+x.result,0)/v.length:null,avg:v.length?v.reduce((t,x)=>t+x.prob,0)/v.length:null}});
+ el.innerHTML=`<p class="note"><strong>Calibração histórica (neste aparelho):</strong> ${h.length} previsões liquidadas. `+buckets.map(b=>`${b.label}: ${b.n?`${b.n} · acertos ${pct(b.hit)} vs previsto ${pct(b.avg)}`:"sem dados"}`).join(" · ")+`. Sem promessas: serve para detetar excesso de confiança e encolher probabilidades.</p>`}
 async function buildMultiples(){try{
  if(!analysed.length||analysedDay!==$("day").value)await analyseSelected();
  const includeEstimated=$("includeEstimated").checked;
@@ -850,8 +871,8 @@ async function buildMultiples(){try{
    .filter(s=>{
      if(s.isCorrectScore)return (mode==="includeCorrectScores"||mode==="onlyCorrectScores")&&includeEstimated&&s.prob>=.04&&s.prob<=.28&&s.odd<=30;
      if(mode==="onlyCorrectScores")return false;
-     if(s.isDraw)return mode!=="onlyDraws"?(s.drawProb!==null&&s.drawProb>=.30&&s.prob>=.26&&s.odd>=2.2&&s.odd<=4.5&&s.prob*s.odd>=.97):(s.market==="Possibilidade de empate"&&s.prob>=.20&&s.prob<=.45&&s.odd>=2.2&&s.odd<=5.5);
-     return mode!=="onlyDraws"&&s.foundation>0&&(s.real||includeEstimated)&&s.prob>=.15&&s.prob<=.85&&s.odd>=1.35&&s.odd<=8;
+     if(s.isDraw)return s.odd>=1.35&&(mode!=="onlyDraws"?(s.drawProb!==null&&s.drawProb>=.33&&s.prob>=.29&&s.odd>=2.4&&s.odd<=4.2&&s.prob*s.odd>=1.0):(s.market==="Possibilidade de empate"&&s.drawProb>=.32&&s.prob>=.28&&s.prob<=.42&&s.odd>=2.4&&s.odd<=4.5&&s.prob*s.odd>=.98));
+     return mode!=="onlyDraws"&&s.foundation>=2&&s.confidence!=="baixa"&&(s.real||includeEstimated)&&s.prob>=.35&&s.prob<=.82&&s.odd>=1.35&&s.odd<=6&&s.prob*s.odd>=.92;
    })
    .sort((a,b)=>b.score-a.score);
  // Pool diverso por jogo: as seleções mais prováveis têm odds baixas e, sozinhas,
@@ -879,11 +900,11 @@ async function buildMultiples(){try{
    {name:"4 · Empates quíntupla",min:250,max:800,legs:[5,5]},
    {name:"5 · Empates longshot",min:800,max:3000,legs:[5,6]}
  ]:[
-   {name:"1 · Segura",min:1,max:9999,legs:[2,4]},
-   {name:"2 · Equilibrada",min:1,max:9999,legs:[3,5]},
-   {name:"3 · Valor",min:1,max:9999,legs:[3,6]},
-   {name:"4 · Agressiva",min:1,max:9999,legs:[4,7]},
-   {name:"5 · Longshot controlada",min:1,max:9999,legs:[4,8]}
+   {name:"1 · Segura",min:1,max:9999,legs:[2,3]},
+   {name:"2 · Equilibrada",min:1,max:9999,legs:[2,4]},
+   {name:"3 · Valor",min:1,max:9999,legs:[3,4]},
+   {name:"4 · Agressiva",min:1,max:9999,legs:[3,5]},
+   {name:"5 · Longshot controlada",min:1,max:9999,legs:[3,6]}
  ];
  const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];
  // Jogos distintos disponíveis: sem reservar jogos para as múltiplas seguintes,
@@ -944,10 +965,10 @@ async function buildMultiples(){try{
   <p class="note">${r.legs.length} seleções · probabilidade ${pct(r.prob)} · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">Fundamento: ${esc(s.rationale||"análise própria de desempenho, objetivo, calendário, rotação e ausências")}</span></div>
-  <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} · ${s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
+  <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} calibrada · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""} · ${s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
   </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar estas múltiplas. Seleciona mais ligas ou jogos.</p>";
  if(results.length<5&&results.length>0)$("multiplesList").innerHTML+=`<p class="note">Só foi possível montar ${results.length} múltipla(s) com os jogos selecionados. Adiciona mais ligas/jogos para completar as cinco.</p>`;
- showTab("multiples");
+ recordPredictions(results.flatMap(r=>r.legs));renderCalibration();showTab("multiples");
 }catch(e){$("multiplesList").innerHTML="<p>Erro a montar múltiplas: "+esc(e&&e.message?e.message:e)+"</p>";showTab("multiples")}
 }
 
@@ -968,7 +989,7 @@ async function buildMaximum500(){try{
      // rotação, lesões/castigos), nunca só pela odd: exige probabilidade contextual
      // forte e preço que não destrua o valor. Sem isto, nenhum empate passava na
      // auditoria geral (prob.>=48% e odd<=2,40 excluem qualquer empate).
-     if(s.drawProb===null||s.drawProb<.30)reasons.push("empate sem contexto forte (probabilidade contextual abaixo de 30%)");
+     if(s.drawProb===null||s.drawProb<.33)reasons.push("empate sem contexto forte (probabilidade contextual abaixo de 33%)");
      if(s.odd<2.6||s.odd>4.2)reasons.push("odd de empate fora de 2,60–4,20");
      if(s.prob*s.odd-1<-.02)reasons.push("valor esperado negativo face à odd");
      if(!s.rationale)reasons.push("sem fundamentação contextual registada");
@@ -1030,7 +1051,7 @@ async function buildMaximum500(){try{
  const sensitivity=r=>r.legs.reduce((a,s)=>a*Math.max(.01,s.prob-.05),1);
  const failureHtml=r=>`<p class="note"><strong>Cenários de falha:</strong> probabilidade de pelo menos uma seleção falhar: ${pct(1-r.prob)}. Elos mais frágeis: ${weakest(r).map(s=>`${esc(s.label)} (${pct(s.prob)})`).join(" · ")}. Se cada probabilidade estiver sobrestimada em 5 pontos percentuais, a probabilidade conjunta cai para ${pct(sensitivity(r))}. Riscos adicionais: onzes/rotações por confirmar, lesões de última hora, odds estimadas diferentes na Betclic Portugal e mercados que podem não estar disponíveis nessa casa.</p>`;
  let html=`<p class="note"><strong>Âmbito real:</strong> futebol e hóquei no gelo (NHL) de vários dias nas fontes atuais (${matches.length} jogos analisados, ${all.length} seleções avaliadas, ${candidates.length} jogos com seleção aprovada). Basquetebol e ténis não são trazidos pelas fontes atuais — não foram inventados. <strong>Fontes citadas:</strong> ${sources.join(" · ")}. Odds marcadas estimadas/justas devem ser confirmadas na Betclic Portugal; não há verificação Betclic ao vivo.</p>
- <p class="note"><strong>Auditoria crítica:</strong> só fundamento forte (mercados fracos/derivados excluídos), probabilidade estimada 48–82%, odd 1,50–2,40, EV não inferior a −2%, fundamentação contextual obrigatória; empates só com probabilidade contextual ≥30% (equilíbrio/objetivo/calendário/rotação/ausências, nunca só pela odd), odd 2,60–4,20 e no máximo 2 na múltipla; uma seleção por jogo, nenhuma equipa repetida (correlação), máximo 3 seleções por liga e 14 seleções. Qualidade não é sacrificada para atingir a odd.</p>`;
+ <p class="note"><strong>Auditoria crítica:</strong> só fundamento forte (mercados fracos/derivados excluídos), probabilidade estimada 48–82%, odd 1,50–2,40, EV não inferior a −2%, fundamentação contextual obrigatória; empates só com probabilidade contextual ≥33% (equilíbrio/objetivo/calendário/rotação/ausências, nunca só pela odd), odd 2,60–4,20 e no máximo 2 na múltipla; uma seleção por jogo, nenhuma equipa repetida (correlação), máximo 3 seleções por liga e 14 seleções. Qualidade não é sacrificada para atingir a odd.</p>`;
  if(best){
    html+=comboHtml(best,"MAXIMUM 500 · múltipla extra aprovada");
    html+=`<p class="note"><strong>Correlação:</strong> sem repetir jogo nem equipa entre seleções; ligas repetidas no máximo 3 vezes. Probabilidade conjunta calculada como produto das probabilidades estimadas, assumindo independência após estes bloqueios.</p>`+failureHtml(best);
