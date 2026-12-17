@@ -135,7 +135,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
 </main>
 
 <footer>
-  Fontes: AsianScore para jogos/odds 1X2 · Arbworld/Betfair Exchange para Moneyway · ESPN para forma, classificação e disponibilidade quando disponível · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
+  Fontes: ESPN (todas as ligas) e AsianScore para jogos/odds 1X2 · Arbworld/Betfair Exchange para Moneyway · ESPN para forma, classificação e disponibilidade quando disponível · <a href="https://tipsaudit.com" rel="nofollow noopener" style="color:var(--blue)">Data: TipsAudit</a> para probabilidades justas quando disponíveis.<br>
   Mercados derivados são estimativas Poisson do modelo. Confirma sempre onzes, lesões, rotações e odds atuais. 18+ · <a href="privacy.html">Privacidade</a>
 </footer>
 </div>
@@ -143,14 +143,19 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","por.2":"Liga Portugal 2","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","por.taca":"Taça de Portugal","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana","eng.2":"Championship","eng.3":"League One","eng.4":"League Two","esp.2":"Segunda Divisão espanhola","ita.2":"Serie B","ger.2":"2. Bundesliga","ger.3":"3. Liga alemã","bel.1":"Liga Belga","sui.1":"Liga Suíça","gre.1":"Liga Grega","aut.1":"Liga Austríaca","den.1":"Liga Dinamarquesa","nor.1":"Liga Norueguesa","swe.1":"Liga Sueca","pol.1":"Liga Polaca","cze.1":"Liga Checa","cze.2":"2.ª Liga Checa","cro.1":"Liga Croata","rou.1":"Liga Romena","hun.1":"Liga Húngara","aus.1":"A-League","arg.1":"Liga Argentina","arg.2":"2.ª Liga Argentina","mex.1":"Liga Mexicana","kor.1":"Liga Coreana","fra.2":"Ligue 2","ned.2":"Eerste Divisie","bel.2":"2.ª Liga Belga","tur.2":"2.ª Liga Turca","sco.2":"Championship escocês","eng.w.1":"WSL Inglaterra","esp.w.1":"Liga F Espanha","ita.w.1":"Serie A feminina","fra.w.1":"Division 1 feminina","ger.w.1":"Bundesliga feminina","usa.w.1":"NWSL","bra.2":"Brasileirão Série B","mex.2":"Liga Expansión MX","chi.1":"Liga Chilena","per.1":"Liga Peruana","uru.1":"Liga Uruguaia","ecu.1":"Liga Equatoriana","par.1":"Liga Paraguaia","bol.1":"Liga Boliviana","ven.1":"Liga Venezuelana","rsa.1":"Liga Sul-Africana","egy.1":"Liga Egípcia","mar.1":"Liga Marroquina","tun.1":"Liga Tunisina","alg.1":"Liga Argelina","ind.1":"Liga Indiana","tha.1":"Liga Tailandesa","vie.1":"Liga Vietnamita","idn.1":"Liga Indonésia","chn.1":"Liga Chinesa","jpn.2":"J2 League","can.1":"Liga Canadiana","ukr.1":"Liga Ucraniana","srb.1":"Liga Sérvia","bul.1":"Liga Búlgara","svk.1":"Liga Eslovaca","svn.1":"Liga Eslovena","isr.1":"Liga Israelita","cyp.1":"Liga Cipriota","isl.1":"Liga Islandesa","fin.1":"Liga Finlandesa","est.1":"Liga Estónia","lva.1":"Liga Letã","ltu.1":"Liga Lituana","geo.1":"Liga Georgiana","arm.1":"Liga Arménia","aze.1":"Liga Azerbaijana","kaz.1":"Liga Cazaque","uzb.1":"Liga Uzbeque","irn.1":"Liga Iraniana","qat.1":"Liga Catari","uae.1":"Liga Emirados","ger.cup":"Taça da Alemanha","fra.cup":"Taça de França","eng.trophy":"EFL Trophy","uefa.nations":"Liga das Nações","fifa.world":"Mundial","uefa.euro":"Euro","conmebol.libertadores":"Libertadores","conmebol.sudamericana":"Sul-Americana","concacaf.champions":"Champions CONCACAF","afc.champions":"Champions Ásia","caf.champions":"Champions África"};
-const popularLeagues=["Liga Portugal","Premier League","La Liga","Serie A","Bundesliga","Ligue 1","Liga dos Campeões","Liga Europa","Liga Conferência","Taça de Portugal","Liga Portugal 2","Championship","Eredivisie","Liga Belga","Super Lig turca","Premiership escocesa","Liga Saudita","Brasileirão","MLS","J-League",...Object.values(leagueNames).filter(x=>!["Liga Portugal","Premier League","La Liga","Serie A","Bundesliga","Ligue 1","Liga dos Campeões","Liga Europa","Liga Conferência","Taça de Portugal","Liga Portugal 2","Championship","Eredivisie","Liga Belga","Super Lig turca","Premiership escocesa","Liga Saudita","Brasileirão","MLS","J-League"].includes(x))];
+const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","por.2":"Liga Portugal 2","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","por.taca":"Taça de Portugal","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana","eng.2":"Championship","eng.3":"League One","eng.4":"League Two","esp.2":"Segunda Divisão espanhola","ita.2":"Serie B","ger.2":"2. Bundesliga","ger.3":"3. Liga alemã","bel.1":"Liga Belga","sui.1":"Liga Suíça","gre.1":"Liga Grega","aut.1":"Liga Austríaca","den.1":"Liga Dinamarquesa","nor.1":"Liga Norueguesa","swe.1":"Liga Sueca","pol.1":"Liga Polaca","cze.1":"Liga Checa","cze.2":"2.ª Liga Checa","cro.1":"Liga Croata","rou.1":"Liga Romena","hun.1":"Liga Húngara","aus.1":"A-League","arg.1":"Liga Argentina","arg.2":"2.ª Liga Argentina","mex.1":"Liga Mexicana","kor.1":"Liga Coreana","fra.2":"Ligue 2","ned.2":"Eerste Divisie","bel.2":"2.ª Liga Belga","tur.2":"2.ª Liga Turca","sco.2":"Championship escocês","eng.w.1":"WSL Inglaterra","esp.w.1":"Liga F Espanha","ita.w.1":"Serie A feminina","fra.w.1":"Division 1 feminina","ger.w.1":"Bundesliga feminina","usa.w.1":"NWSL","bra.2":"Brasileirão Série B","mex.2":"Liga Expansión MX","chi.1":"Liga Chilena","per.1":"Liga Peruana","uru.1":"Liga Uruguaia","ecu.1":"Liga Equatoriana","par.1":"Liga Paraguaia","bol.1":"Liga Boliviana","ven.1":"Liga Venezuelana","rsa.1":"Liga Sul-Africana","egy.1":"Liga Egípcia","mar.1":"Liga Marroquina","tun.1":"Liga Tunisina","alg.1":"Liga Argelina","ind.1":"Liga Indiana","tha.1":"Liga Tailandesa","vie.1":"Liga Vietnamita","idn.1":"Liga Indonésia","chn.1":"Liga Chinesa","jpn.2":"J2 League","can.1":"Liga Canadiana","ukr.1":"Liga Ucraniana","srb.1":"Liga Sérvia","bul.1":"Liga Búlgara","svk.1":"Liga Eslovaca","svn.1":"Liga Eslovena","isr.1":"Liga Israelita","cyp.1":"Liga Cipriota","isl.1":"Liga Islandesa","fin.1":"Liga Finlandesa","est.1":"Liga Estónia","lva.1":"Liga Letã","ltu.1":"Liga Lituana","geo.1":"Liga Georgiana","arm.1":"Liga Arménia","aze.1":"Liga Azerbaijana","kaz.1":"Liga Cazaque","uzb.1":"Liga Uzbeque","irn.1":"Liga Iraniana","qat.1":"Liga Catari","uae.1":"Liga Emirados","ger.dfb_pokal":"Taça da Alemanha","fra.coupe_de_france":"Taça de França","eng.trophy":"EFL Trophy","uefa.nations":"Liga das Nações","fifa.world":"Mundial","uefa.euro":"Euro","conmebol.libertadores":"Libertadores","conmebol.sudamericana":"Sul-Americana","concacaf.champions":"Champions CONCACAF","afc.champions":"Champions Ásia","caf.champions":"Champions África","ned.cup":"Taça dos Países Baixos","eng.5":"National League inglesa","esp.w.cup":"Copa de la Reina","caf.confederation":"Taça Confederação CAF","aus.w.1":"A-League feminina","ned.w.1":"Eredivisie feminina","mex.w.1":"Liga MX feminina","hon.1":"Liga Hondurenha","crc.1":"Liga Costa-Riquenha","gua.1":"Liga Guatemalteca","slv.1":"Liga Salvadorenha","fifa.intercontinental":"Taça Intercontinental"};
+const popularLeagues=["Liga Portugal","Premier League","La Liga","Serie A","Bundesliga","Ligue 1","Liga dos Campeões","Liga Europa","Liga Conferência","Taça de Portugal","Liga Portugal 2","Championship","Eredivisie","Liga Belga","Super Lig turca","Premiership escocesa","Liga Saudita","Brasileirão","MLS","J-League"];
+const catalogLeagues=[...popularLeagues,...Object.values(leagueNames).filter(x=>!popularLeagues.includes(x))];
 function leagueRank(l){const i=popularLeagues.indexOf(l);return i<0?popularLeagues.length:i}
 function sortLeagues(a,b){return leagueRank(a)-leagueRank(b)||a.localeCompare(b,"pt")}
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],analysedDay="",seed=Date.now()%100000;
 let contextData={standings:{},injuries:{},forms:{},news:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
 const leagueCodeByName={"Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","Süper Lig":"tur.1","MLS":"usa.1","Championship":"eng.2","League One":"eng.3","League Two":"eng.4","Segunda Division":"esp.2","Serie B":"ita.2","2. Bundesliga":"ger.2","3. Liga":"ger.3","Jupiler Pro League":"bel.1","Swiss Super League":"sui.1","Greek Super League":"gre.1","Romania Liga I":"rou.1","Croatia HNL":"cro.1","Hungary NB I":"hun.1","Ekstraklasa":"pol.1","A-League":"aus.1","J1 League":"jpn.1","Primera A":"col.1","Primera Nacional":"arg.2","Czech FNL":"cze.2"};
 function canonicalLeague(name){const code=leagueCodeByName[name];return code&&leagueNames[code]?leagueNames[code]:name}
+// Nomes de competição tal como a ESPN os escreve no scoreboard "all" -> [código, nome PT]
+const espnLeagueMap={"English Premier League":["eng.1","Premier League"],"LALIGA":["esp.1","La Liga"],"LALIGA 2":["esp.2","Segunda Divisão espanhola"],"Serie A":["ita.1","Serie A"],"Italian Serie B":["ita.2","Serie B"],"Bundesliga":["ger.1","Bundesliga"],"2. Bundesliga":["ger.2","2. Bundesliga"],"Ligue 1":["fra.1","Ligue 1"],"Coupe de France":["fra.coupe_de_france","Taça de França"],"Première Ligue":["fra.w.1","Division 1 feminina"],"Liga Portugal":["por.1","Liga Portugal"],"Taca de Portugal":["por.taca","Taça de Portugal"],"Eredivisie":["ned.1","Eredivisie"],"Keuken Kampioen Divisie":["ned.2","Eerste Divisie"],"KNVB Beker":["ned.cup","Taça dos Países Baixos"],"Dutch Vrouwen Eredivisie":["ned.w.1","Eredivisie feminina"],"Belgian Pro League":["bel.1","Liga Belga"],"EFL Championship":["eng.2","Championship"],"EFL League One":["eng.3","League One"],"EFL League Two":["eng.4","League Two"],"National League":["eng.5","National League inglesa"],"Carabao Cup":["eng.league_cup","EFL Cup"],"EFL Trophy":["eng.trophy","EFL Trophy"],"FA Cup":["eng.fa","FA Cup"],"Women's Super League":["eng.w.1","WSL Inglaterra"],"WSL Players Cup":["eng.w.1","WSL Players Cup"],"SPFL Premiership":["sco.1","Premiership escocesa"],"SPFL Championship":["sco.2","Championship escocês"],"Turkish Super Lig":["tur.1","Super Lig turca"],"Saudi Pro League":["ksa.1","Liga Saudita"],"Japanese J1 League":["jpn.1","J-League"],"Greek Super League":["gre.1","Liga Grega"],"A-League Men":["aus.1","A-League"],"A-League Women":["aus.w.1","A-League feminina"],"MLS":["usa.1","MLS"],"Liga MX Femenil":["mex.w.1","Liga MX feminina"],"Colombian Primera A":["col.1","Liga Colombiana"],"Copa Colombia":["col.1","Taça da Colômbia"],"Argentine Nacional B":["arg.2","2.ª Liga Argentina"],"Argentine Primera B":["arg.2","2.ª Liga Argentina"],"Argentine Trofeo de Campeones":["arg.1","Troféu de Campeões argentino"],"Bolivian Liga Pro/Rel":["bol.1","Liga Boliviana"],"South African Premiership":["rsa.1","Liga Sul-Africana"],"Indian Super League":["ind.1","Liga Indiana"],"Indian Football League":["ind.1","Indian Football League"],"Honduran Liga Nacional":["hon.1","Liga Hondurenha"],"Liga FPD":["crc.1","Liga Costa-Riquenha"],"Guatemalan Liga Nacional":["gua.1","Liga Guatemalteca"],"Salvadoran Primera":["slv.1","Liga Salvadorenha"],"Liga F":["esp.w.1","Liga F Espanha"],"Copa de la Reina":["esp.w.cup","Copa de la Reina"],"Copa del Rey":["esp.copa_del_rey","Copa del Rey"],"Coppa Italia":["ita.coppa_italia","Coppa Italia"],"Italian Supercoppa":["ita.1","Supertaça Italiana"],"UEFA Conference League":["uefa.europa.conf","Liga Conferência"],"UEFA Europa League":["uefa.europa","Liga Europa"],"UEFA Champions League":["uefa.champions","Liga dos Campeões"],"UEFA Women's Champions League":["uefa.wchampions","Champions feminina"],"CAF Champions League":["caf.champions","Champions África"],"CAF Confederation Cup":["caf.confederation","Taça Confederação CAF"],"Intercontinental Cup":["fifa.intercontinental","Taça Intercontinental"],"Eliteserien Pro/Rel":["nor.1","Liga Norueguesa"]};
+function americanToDecimal(v){const n=Number(String(v).replace("+",""));if(!n||Number.isNaN(n))return null;return n>0?1+n/100:1+100/Math.abs(n)}
+
 
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function norm(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
@@ -460,7 +465,8 @@ function adjustedProbabilities(m){
 async function loadData(){
  $("status").textContent="A carregar jogos, odds e Moneyway...";
  await loadMoneyway();
- const [scores,fair]=await Promise.allSettled([fetchJson("https://asianscore.com/api/scores"),fetchJson("https://tipsaudit.com/api/v1/predictions")]);
+ const espnDates=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d.toISOString().slice(0,10).replace(/-/g,"")});
+ const [scores,fair,...espnDays]=await Promise.allSettled([fetchJson("https://asianscore.com/api/scores"),fetchJson("https://tipsaudit.com/api/v1/predictions"),...espnDates.map(d=>fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${d}&limit=300`))]);
  const fairList=fair.status==="fulfilled"&&Array.isArray(fair.value.predictions)?fair.value.predictions:[];
  if(scores.status!=="fulfilled"&&!fairList.length){$("status").textContent="Não consegui carregar os jogos. Tenta novamente daqui a pouco.";return}
  const fairMap=new Map(fairList.map(p=>[`${norm(p.home)}|${norm(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`,p]));
@@ -490,10 +496,37 @@ async function loadData(){
      kickoffAt:p.kickoff_utc,status:"PRE",sport:"football",venue:"",oddsHome:p.fair_odds.home,oddsDraw:p.fair_odds.draw,
      oddsAway:p.fair_odds.away,oddsProvider:"TipsAudit · odd justa",fairOnly:true,fairProbabilities:p.fair_probabilities});
  });
+ // ESPN "all": traz ligas que as outras fontes não cobrem (Taça de Portugal, Taça de
+ // França, Eerste Divisie, ligas femininas, África, América Central...), com odds 1X2.
+ let espnAdded=0;
+ const espnEvents=espnDays.flatMap(r=>r.status==="fulfilled"?(r.value.events||[]):[]);
+ espnEvents.forEach(e=>{
+   const comp=(e.competitions||[])[0];if(!comp)return;
+   const note=String(comp.altGameNote||"").split(",")[0].trim();
+   if(!note||note==="Club Friendly")return;
+   const mapped=espnLeagueMap[note];const leagueCode=mapped?mapped[0]:"";const leagueLabel=mapped?mapped[1]:note;
+   const homeC=(comp.competitors||[]).find(c=>c.homeAway==="home"),awayC=(comp.competitors||[]).find(c=>c.homeAway==="away");
+   if(!homeC||!awayC)return;
+   const home=homeC.team?.displayName||homeC.team?.name,away=awayC.team?.displayName||awayC.team?.name;
+   if(!home||!away||!e.date)return;
+   const ml=(comp.odds||[])[0]?.moneyline;
+   const oddsHome=americanToDecimal(ml?.home?.close?.odds),oddsDraw=americanToDecimal(ml?.draw?.close?.odds),oddsAway=americanToDecimal(ml?.away?.close?.odds);
+   const dup=allMatches.find(m=>String(m.id||"").endsWith("-"+e.id)||(String(m.kickoffAt||"").slice(0,13)===String(e.date).slice(0,13)&&(sameTeam(m.home,home)||sameTeam(m.away,away))));
+   if(dup){
+     if(!(dup.oddsHome&&dup.oddsDraw&&dup.oddsAway)&&oddsHome&&oddsDraw&&oddsAway){dup.oddsHome=oddsHome;dup.oddsDraw=oddsDraw;dup.oddsAway=oddsAway;dup.oddsProvider="ESPN · DraftKings"}
+     return;
+   }
+   const rec=c=>(c.records||[]).find(r=>r.type==="total")?.summary||"";
+   allMatches.push({id:"espn-"+e.id,home,away,league:note,leagueCode,leagueLabel,kickoffAt:e.date,
+     status:comp.status?.type?.completed?"FT":"PRE",sport:"football",venue:comp.venue?.fullName||"",
+     homeRecord:rec(homeC),awayRecord:rec(awayC),
+     oddsHome,oddsDraw,oddsAway,oddsProvider:"ESPN · DraftKings"});
+   espnAdded++;
+ });
  allMatches.sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt));
  selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);
  selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&m.oddsHome&&m.oddsDraw&&m.oddsAway).map(m=>m.id));
- $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · Moneyway: ${moneywayData.matches?.length||0} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
+ $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · ESPN: +${espnAdded} jogos de mais ligas · Moneyway: ${moneywayData.matches?.length||0} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
  renderLeagues();renderGames();
 }
 function dayMatches(){
@@ -506,7 +539,7 @@ function dayMatches(){
 }
 function renderLeagues(){
  const counts={};dayMatches().forEach(m=>counts[m.leagueLabel]=(counts[m.leagueLabel]||0)+1);
- const leagues=[...new Set([...popularLeagues,...Object.keys(counts)])].sort(sortLeagues);
+ const leagues=[...new Set([...catalogLeagues,...Object.keys(counts)])].sort(sortLeagues);
  $("leagueChips").innerHTML=leagues.map(l=>{const n=counts[l]||0,pop=popularLeagues.includes(l);return `<label class="chip${n?"":" empty"}" title="${pop?"Liga popular":"Liga"}${n?"":" — sem jogos no dia escolhido"}"><input type="checkbox" data-league="${esc(l)}" ${selectedLeagues.has(l)?"checked":""}>${pop?"⭐ ":""}${esc(l)} (${n})</label>`}).join("");
  document.querySelectorAll("[data-league]").forEach(cb=>cb.onchange=()=>{
    cb.checked?selectedLeagues.add(cb.dataset.league):selectedLeagues.delete(cb.dataset.league);
@@ -695,7 +728,7 @@ $("day").onchange=()=>{
  renderLeagues();renderGames();
 };
 $("search").oninput=renderGames;
-$("allLeagues").onclick=()=>{selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);syncSelectedGames();renderLeagues();renderGames()};
+$("allLeagues").onclick=()=>{selectedLeagues=new Set([...catalogLeagues,...dayMatches().map(m=>m.leagueLabel)]);syncSelectedGames();renderLeagues();renderGames()};
 $("noLeagues").onclick=()=>{selectedLeagues.clear();syncSelectedGames();renderLeagues();renderGames()};
 $("analyseBtn").onclick=analyseSelected;
 $("buildBtn").onclick=buildMultiples;
