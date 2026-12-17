@@ -260,7 +260,7 @@ function marketsFor(m){
   mk("1X2",`1 · ${m.home}`,fair[0],m.oddsHome),
   mk("1X2","X · Empate",fair[1],m.oddsDraw),
   mk("1X2",`2 · ${m.away}`,fair[2],m.oddsAway),
-  mk("Possibilidade de empate",`Empate possível · ${m.home} x ${m.away}`,m._drawContext?m._drawContext.prob:.26),
+  mk("Possibilidade de empate",`Empate possível · ${m.home} x ${m.away}`,m._drawContext?m._drawContext.prob:.26,m.oddsDraw),
   mk("Dupla hipótese",`1X · ${m.home} ou empate`,fair[0]+fair[1]),
   mk("Dupla hipótese",`X2 · Empate ou ${m.away}`,fair[1]+fair[2]),
   mk("Dupla hipótese",`12 · ${m.home} ou ${m.away}`,fair[0]+fair[2]),
@@ -326,8 +326,11 @@ function marketsFor(m){
  const rationale=topFactors.map(f=>`${f.name}: ${f.detail}`).join(" ");
  const weakMarkets=["Par/ímpar","Total exato de golos","Intervalo/final","Marcar primeiro","Marcar último","Segunda parte","Foras de jogo","Faltas"];
  list.forEach(s=>{s.expectedHomeGoals=fit.lh;s.expectedAwayGoals=fit.la;s.rationale=rationale;
+   s.isDraw=s.market==="Possibilidade de empate"||(s.market==="1X2"&&s.label.startsWith("X ·"));
+   s.drawProb=m._drawContext?m._drawContext.prob:null;
+   if(s.isDraw&&m._drawContext)s.rationale="Empate contextual (equilíbrio/objetivo/calendário/rotação/ausências, nunca só pela odd): "+m._drawContext.detail;
    s.foundation=weakMarkets.includes(s.market)?0:["Cantos","Cartões","Remates","Remates da equipa","Remates à baliza","Cantos da equipa"].includes(s.market)?1:2;
-   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.18;});
+   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.18+(s.isDraw&&s.drawProb?Math.max(0,(s.drawProb-.26))*2.5:0);});
  return list;
 }
 
@@ -793,7 +796,7 @@ async function buildMultiples(){try{
  const mode=$("multipleMode")?$("multipleMode").value:"normal";
  let pool=analysed.flatMap(x=>x.selections)
    .filter(s=>{
-     if(s.market==="Possibilidade de empate")return s.prob>=.20&&s.prob<=.45&&s.odd>=2.2&&s.odd<=5.5;
+     if(s.isDraw)return mode!=="onlyDraws"?(s.drawProb!==null&&s.drawProb>=.30&&s.prob>=.26&&s.odd>=2.2&&s.odd<=4.5&&s.prob*s.odd>=.97):(s.market==="Possibilidade de empate"&&s.prob>=.20&&s.prob<=.45&&s.odd>=2.2&&s.odd<=5.5);
      return mode!=="onlyDraws"&&s.foundation>0&&(s.real||includeEstimated)&&s.prob>=.15&&s.prob<=.85&&s.odd>=1.35&&s.odd<=8;
    })
    .sort((a,b)=>b.score-a.score);
@@ -805,7 +808,7 @@ async function buildMultiples(){try{
    // Guardar seleções em várias faixas de odd: só com as mais seguras (odd ~1,15-1,80)
    // as múltiplas de odd alta precisavam de tantas seleções que esgotavam os jogos
    // disponíveis e a última múltipla ficava por montar.
-   const keep=new Set([...list.slice(0,2),...list.filter(s=>s.odd>=1.7).slice(0,2),
+   const keep=new Set([...list.slice(0,2),...list.filter(s=>s.isDraw).slice(0,1),...list.filter(s=>s.odd>=1.7).slice(0,2),
      ...list.filter(s=>s.odd>=2.2).slice(0,2),...list.filter(s=>s.odd>=3).slice(0,1)]);
    return [...keep];
  });
@@ -837,7 +840,7 @@ async function buildMultiples(){try{
    let best=null;
    // odd média por seleção necessária para esta faixa: ordenar só por probabilidade
    // enchia a múltipla de odds ~1,15 e esgotava as seleções antes da odd mínima.
-   const desiredOdd=1.45+ti*.18;
+   const desiredOdd=1.45+ti*.28;
    // Com muitos jogos (ex.: "Próximos jogos") 9000 tentativas por múltipla demoravam
    // mais de um minuto; menos tentativas chegam quando há muitas seleções por onde escolher.
    const iterations=pool.length>400?250:pool.length>200?600:1500;
@@ -865,7 +868,7 @@ async function buildMultiples(){try{
      const signature=legs.map(s=>s.matchId+s.label).sort().join("|");
      if(usedSignatures.has(signature))continue;
      const ev=total*prob;
-     const objective=Math.log(prob)-(legs.filter(s=>!s.real).length*.015);
+     const objective=Math.log(prob)+(.15+ti*.18)*Math.log(total)-(legs.filter(s=>!s.real).length*.015);
      if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
    }
    if(best){usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s))});results.push(best)}
@@ -894,6 +897,17 @@ async function buildMaximum500(){try{
  const all=analysedAll.flatMap(x=>x.selections);
  const audit=s=>{
    const reasons=[];
+   if(s.isDraw){
+     // Empate auditado pelo contexto (equilíbrio, objetivo dos dois, calendário,
+     // rotação, lesões/castigos), nunca só pela odd: exige probabilidade contextual
+     // forte e preço que não destrua o valor. Sem isto, nenhum empate passava na
+     // auditoria geral (prob.>=48% e odd<=2,40 excluem qualquer empate).
+     if(s.drawProb===null||s.drawProb<.30)reasons.push("empate sem contexto forte (probabilidade contextual abaixo de 30%)");
+     if(s.odd<2.6||s.odd>4.2)reasons.push("odd de empate fora de 2,60–4,20");
+     if(s.prob*s.odd-1<-.02)reasons.push("valor esperado negativo face à odd");
+     if(!s.rationale)reasons.push("sem fundamentação contextual registada");
+     return reasons;
+   }
    if(s.foundation<2)reasons.push("mercado sem fundamento forte (fraco/derivado)");
    if(s.prob<.48)reasons.push("probabilidade estimada abaixo de 48%");
    if(s.prob>.82)reasons.push("probabilidade demasiado alta para o risco/retorno exigido");
@@ -903,25 +917,27 @@ async function buildMaximum500(){try{
    if(!s.rationale)reasons.push("sem fundamentação contextual registada");
    return reasons;
  };
- const approvedByMatch={};
+ const approvedByMatch={},approvedDrawByMatch={};
  all.forEach(s=>{
    const reasons=audit(s);s._auditReasons=reasons;
    if(reasons.length)return;
    const score=Math.log(s.prob)+Math.max(-.1,Math.min(.1,s.prob*s.odd-1))*.5;
-   if(!approvedByMatch[s.matchId]||score>approvedByMatch[s.matchId]._auditScore){s._auditScore=score;approvedByMatch[s.matchId]=s}
+   const bucket=s.isDraw?approvedDrawByMatch:approvedByMatch;
+   if(!bucket[s.matchId]||score>bucket[s.matchId]._auditScore){s._auditScore=score;bucket[s.matchId]=s}
  });
- const candidates=Object.values(approvedByMatch);
+ const candidates=[...Object.values(approvedByMatch),...Object.values(approvedDrawByMatch)];
  const teamsOf=s=>String(s.match).split(" x ").map(x=>cleanTeamName(x));
  const tryBuild=(noise,maximiseOdd)=>{
    const ordered=[...candidates].map(s=>({s,key:(maximiseOdd?Math.log(s.odd):Math.log(s.odd)/Math.max(.05,-Math.log(s.prob)))+rng()*noise})).sort((a,b)=>b.key-a.key).map(x=>x.s);
-   const legs=[],teams=new Set(),leagues={};let total=1,prob=1;
+   const legs=[],teams=new Set(),leagues={};let total=1,prob=1,drawLegs=0;
    for(const s of ordered){
      if(legs.length>=14)break;
+     if(s.isDraw&&drawLegs>=2)continue;
      if(!maximiseOdd&&total>=500)break;
      const ts=teamsOf(s);
      if(ts.some(t=>teams.has(t)))continue;
      if((leagues[s.league]||0)>=3)continue;
-     legs.push(s);ts.forEach(t=>teams.add(t));leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+     legs.push(s);if(s.isDraw)drawLegs++;ts.forEach(t=>teams.add(t));leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
    }
    return{legs,total,prob};
  };
@@ -947,7 +963,7 @@ async function buildMaximum500(){try{
  const sensitivity=r=>r.legs.reduce((a,s)=>a*Math.max(.01,s.prob-.05),1);
  const failureHtml=r=>`<p class="note"><strong>Cenários de falha:</strong> probabilidade de pelo menos uma seleção falhar: ${pct(1-r.prob)}. Elos mais frágeis: ${weakest(r).map(s=>`${esc(s.label)} (${pct(s.prob)})`).join(" · ")}. Se cada probabilidade estiver sobrestimada em 5 pontos percentuais, a probabilidade conjunta cai para ${pct(sensitivity(r))}. Riscos adicionais: onzes/rotações por confirmar, lesões de última hora, odds estimadas diferentes na Betclic Portugal e mercados que podem não estar disponíveis nessa casa.</p>`;
  let html=`<p class="note"><strong>Âmbito real:</strong> futebol e hóquei no gelo (NHL) de vários dias nas fontes atuais (${matches.length} jogos analisados, ${all.length} seleções avaliadas, ${candidates.length} jogos com seleção aprovada). Basquetebol e ténis não são trazidos pelas fontes atuais — não foram inventados. <strong>Fontes citadas:</strong> ${sources.join(" · ")}. Odds marcadas estimadas/justas devem ser confirmadas na Betclic Portugal; não há verificação Betclic ao vivo.</p>
- <p class="note"><strong>Auditoria crítica:</strong> só fundamento forte (mercados fracos/derivados excluídos), probabilidade estimada 48–82%, odd 1,50–2,40, EV não inferior a −2%, fundamentação contextual obrigatória, uma seleção por jogo, nenhuma equipa repetida (correlação), máximo 3 seleções por liga e 14 seleções. Qualidade não é sacrificada para atingir a odd.</p>`;
+ <p class="note"><strong>Auditoria crítica:</strong> só fundamento forte (mercados fracos/derivados excluídos), probabilidade estimada 48–82%, odd 1,50–2,40, EV não inferior a −2%, fundamentação contextual obrigatória; empates só com probabilidade contextual ≥30% (equilíbrio/objetivo/calendário/rotação/ausências, nunca só pela odd), odd 2,60–4,20 e no máximo 2 na múltipla; uma seleção por jogo, nenhuma equipa repetida (correlação), máximo 3 seleções por liga e 14 seleções. Qualidade não é sacrificada para atingir a odd.</p>`;
  if(best){
    html+=comboHtml(best,"MAXIMUM 500 · múltipla extra aprovada");
    html+=`<p class="note"><strong>Correlação:</strong> sem repetir jogo nem equipa entre seleções; ligas repetidas no máximo 3 vezes. Probabilidade conjunta calculada como produto das probabilidades estimadas, assumindo independência após estes bloqueios.</p>`+failureHtml(best);
