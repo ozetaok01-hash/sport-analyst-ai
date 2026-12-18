@@ -1412,36 +1412,27 @@ async function buildMultiples(){try{
    const keep=new Set([...list.slice(0,4),...list.filter(s=>s.isDraw).slice(0,1),...list.filter(s=>s.isCorrectScore).slice(0,2),...list.filter(s=>s.isStat).slice(0,3)]);
    return [...keep];
  });
- const targets=(mode==="onlyCorrectScores"||mode==="onlyCorrectScoresNHL")?[
-   {name:"1 · Resultados corretos"+(mode==="onlyCorrectScoresNHL"?" NHL":"")+" dupla",legs:[2,2]},
-   {name:"2 · Resultados corretos"+(mode==="onlyCorrectScoresNHL"?" NHL":"")+" tripla",legs:[3,3]},
-   {name:"3 · Resultados corretos"+(mode==="onlyCorrectScoresNHL"?" NHL":"")+" quádrupla",legs:[4,4]},
-   {name:"4 · Resultados corretos"+(mode==="onlyCorrectScoresNHL"?" NHL":"")+" quíntupla",legs:[5,5]},
-   {name:"5 · Resultados corretos"+(mode==="onlyCorrectScoresNHL"?" NHL":"")+" longshot",legs:[5,6]}
- ]:mode==="onlyDraws"?[
-   {name:"1 · Empates dupla",legs:[2,2]},
-   {name:"2 · Empates tripla",legs:[3,3]},
-   {name:"3 · Empates quádrupla",legs:[4,4]},
-   {name:"4 · Empates quíntupla",legs:[5,5]},
-   {name:"5 · Empates longshot",legs:[5,6]}
- ]:[
-   {name:"1 · Segura",legs:[2,2]},
-   {name:"2 · Equilibrada",legs:[3,3]},
-   {name:"3 · Valor",legs:[3,4]},
-   {name:"4 · Agressiva",legs:[3,5]},
-   {name:"5 · Longshot controlada",legs:[4,6]}
- ];
+ // Categoria = risco real (probabilidade conjunta + contexto/confiança), NUNCA
+ // número de seleções: uma múltipla de 5 seleções muito prováveis pode ser mais
+ // segura que uma de 2 seleções incertas. Cada perfil só define o piso de
+ // probabilidade conjunta aceitável; quantas seleções cabem emerge do risco.
+ const riskProfiles=(mode==="onlyCorrectScores"||mode==="onlyCorrectScoresNHL")
+   ?[{floor:.06},{floor:.03},{floor:.015},{floor:.007},{floor:.003}]
+   :mode==="onlyDraws"
+   ?[{floor:.12},{floor:.07},{floor:.04},{floor:.02},{floor:.01}]
+   :[{floor:.32,seguraOnly:true},{floor:.17},{floor:.09},{floor:.04},{floor:.015}];
+ const targets=riskProfiles.map((r,i)=>({name:`${i+1}`,...r}));
  const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];let prevProb=Infinity;
  // Jogos distintos disponíveis: sem reservar jogos para as múltiplas seguintes,
  // as primeiras consumiam quase todos e a última ficava sem jogos (ex.: 19 jogos
  // em 18/12 davam só 4 múltiplas normais, mesmo cabendo 5 sem repetir jogos).
  const availableMatches=new Set(pool.map(s=>matchKey(s))).size;
- const totalMinLegs=targets.reduce((a,t)=>a+t.legs[0],0);
+ const totalMinLegs=targets.length*2; // mínimo de uma múltipla (2), igual para todas as categorias
  for(let ti=0;ti<targets.length;ti++){
    const target=targets[ti];
-   const reserve=availableMatches>=totalMinLegs?targets.slice(ti+1).reduce((a,t)=>a+t.legs[0],0):0;
+   const reserve=availableMatches>=totalMinLegs?(targets.length-ti-1)*2:0;
    const usedCount=results.reduce((a,r)=>a+r.legs.length,0);
-   const maxLegs=Math.max(target.legs[0],Math.min(target.legs[1],availableMatches-usedCount-reserve));
+   const maxLegs=Math.max(2,Math.min(10,availableMatches-usedCount-reserve)); // teto prático igual p/ todas; não define categoria
    let best=null;
    // odd média por seleção necessária para esta faixa: ordenar só por probabilidade
    // enchia a múltipla de odds ~1,15 e esgotava as seleções antes da odd mínima.
@@ -1456,40 +1447,51 @@ async function buildMultiples(){try{
      const legs=[],matches=new Set(),leagues={};
      let total=1,prob=1,csCount=0,statCount=0,hockeyCount=0;
      if(mode==="includeCorrectScores"){
-       const csPool=ti===0?[]:pool.filter(s=>s.isCorrectScore&&!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s))); // resultado correto nunca semeia a Segura
+       const csPool=target.seguraOnly?[]:pool.filter(s=>s.isCorrectScore&&!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s))); // resultado correto nunca semeia a Segura
        if(csPool.length){const seedLeg=csPool[iter%csPool.length];legs.push(seedLeg);matches.add(seedLeg.matchId);matches.add(matchKey(seedLeg));leagues[seedLeg.league]=(leagues[seedLeg.league]||0)+1;total*=seedLeg.odd;prob*=seedLeg.prob;csCount=1}
      }
      for(const s of shuffled){
        if(s.isCorrectScore&&mode==="includeCorrectScores"&&csCount>=2)continue;
        if(s.isStat&&statCount>=2)continue;
        if(s.isHockey&&mode!=="onlyCorrectScoresNHL"&&hockeyCount>=1)continue; // máx. 1 NHL por múltipla (incl. Segura); no modo só RC NHL todas as pernas são NHL, sem repetir jogos
-       if(ti===0&&mode!=="onlyDraws"&&mode!=="onlyCorrectScores"&&mode!=="onlyCorrectScoresNHL"&&!s.seguraEligible)continue; // Segura: futebol critérios fortes+zero alertas; NHL só com critérios NHL estritos (seguraEligible próprio)
+       if(target.seguraOnly&&mode!=="onlyDraws"&&mode!=="onlyCorrectScores"&&mode!=="onlyCorrectScoresNHL"&&!s.seguraEligible)continue; // Segura: futebol critérios fortes+zero alertas; NHL só com critérios NHL estritos (seguraEligible próprio)
        const mkKey=matchKey(s);
        if(matches.has(s.matchId)||matches.has(mkKey)||usedMatchKeys.has(mkKey)||usedMatchKeys.has(s.matchId))continue;
        if((leagues[s.league]||0)>=4)continue;
        // Não pintar a múltipla num canto: ainda têm de caber as seleções mínimas
        // que faltam sem passar da odd máxima, e tem de ser possível chegar à mínima.
-       const stillNeeded=target.legs[0]-legs.length-1;
+       if(legs.length>=2&&prob*s.prob<target.floor)continue; // risco: não baixar do piso de probabilidade conjunta do perfil
+       const stillNeeded=2-legs.length-1;
        legs.push(s);if(s.isCorrectScore)csCount++;if(s.isStat)statCount++;if(s.isHockey)hockeyCount++;matches.add(s.matchId);matches.add(mkKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
        if(legs.length>=maxLegs)break;
        if(legs.length>=maxLegs)break;
      }
-     if(legs.length<target.legs[0])continue;
+     if(legs.length<2)continue;
      if(mode==="includeCorrectScores"&&pool.some(s=>s.isCorrectScore)&&!legs.some(s=>s.isCorrectScore))continue;
      const signature=legs.map(s=>s.matchId+s.label).sort().join("|");
      if(usedSignatures.has(signature))continue;
      const ev=total*prob;
      if(ti>0&&prob>=prevProb)continue;
-     const objective=legs.reduce((a,s)=>a+s.score,0)+prob*2-(legs.filter(s=>!s.real).length*.015);
+     const avgScore=legs.reduce((a,s)=>a+s.score,0)/legs.length,avgCtx=legs.reduce((a,s)=>a+(s.contextScore||0),0)/legs.length;
+     const objective=avgScore+avgCtx*.01+prob*1.5-Math.max(0,Math.log(prob/target.floor))*.35-(legs.filter(s=>!s.real).length/legs.length*.05); // média, não soma: mais seleções não pontuam por si
      if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
    }
    if(best){prevProb=best.prob;usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s))});results.push(best)}
  }
  results.sort((a,b)=>b.prob-a.prob);
- if(mode==="normal"||mode==="includeCorrectScores"){const hasSegura=results[0]&&results[0].legs.every(s=>s.seguraEligible);const names=hasSegura?["1 · Segura","2 · Equilibrada","3 · Valor","4 · Agressiva","5 · Longshot controlada"]:["1 · Equilibrada","2 · Valor","3 · Agressiva","4 · Longshot controlada","5 · Longshot"];results.forEach((r,i)=>r.target={...r.target,name:names[i]||r.target.name})}
+ // Classificar DEPOIS de montar, pelo risco real: probabilidade conjunta,
+ // contexto médio e confiança — nunca pela contagem de seleções.
+ const riskLabel=r=>{const avgCtx=r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length;const confOk=r.legs.every(s=>s.confidence!=="baixa");
+   if(r.legs.every(s=>s.seguraEligible)&&r.prob>=.30&&confOk)return"Segura";
+   if(r.prob>=.15&&avgCtx>=50)return"Equilibrada";
+   if(r.prob>=.07&&avgCtx>=45)return"Valor";
+   if(r.prob>=.025)return"Agressiva";
+   return"Longshot controlada"};
+ if(mode==="normal"||mode==="includeCorrectScores")results.forEach((r,i)=>r.target={...r.target,name:`${i+1} · ${riskLabel(r)}`});
+ else results.forEach((r,i)=>r.target={...r.target,name:`${i+1} · ${mode==="onlyDraws"?"Empates":mode==="onlyCorrectScoresNHL"?"Resultados corretos NHL":"Resultados corretos"} · ${riskLabel(r)}`});
  $("multiplesList").innerHTML=results.length?results.map(r=>`
   <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
-  <p class="note">${r.legs.length} seleções · probabilidade ${pct(r.prob)} · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
+  <p class="note">${r.legs.length} seleções · probabilidade conjunta ${pct(r.prob)} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">${esc(shortRationale(s))}</span>${legDetails(s)}</div>
   <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
