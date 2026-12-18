@@ -183,16 +183,16 @@ table{font-size:12px}th,td{padding:7px 4px}
 "use strict";
 const $=id=>document.getElementById(id);
 const leagueNames={"eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A","ger.1":"Bundesliga","fra.1":"Ligue 1","por.1":"Liga Portugal","por.2":"Liga Portugal 2","uefa.champions":"Liga dos Campeões","uefa.europa":"Liga Europa","uefa.europa.conf":"Liga Conferência","uefa.wchampions":"Champions feminina","eng.fa":"FA Cup","eng.league_cup":"EFL Cup","esp.copa_del_rey":"Copa del Rey","ita.coppa_italia":"Coppa Italia","por.taca":"Taça de Portugal","ksa.1":"Liga Saudita","jpn.1":"J-League","ned.1":"Eredivisie","sco.1":"Premiership escocesa","tur.1":"Super Lig turca","bra.1":"Brasileirão","usa.1":"MLS","col.1":"Liga Colombiana","eng.2":"Championship","eng.3":"League One","eng.4":"League Two","esp.2":"Segunda Divisão espanhola","ita.2":"Serie B","ger.2":"2. Bundesliga","ger.3":"3. Liga alemã","bel.1":"Liga Belga","sui.1":"Liga Suíça","gre.1":"Liga Grega","aut.1":"Liga Austríaca","den.1":"Liga Dinamarquesa","nor.1":"Liga Norueguesa","swe.1":"Liga Sueca","pol.1":"Liga Polaca","cze.1":"Liga Checa","cze.2":"2.ª Liga Checa","cro.1":"Liga Croata","rou.1":"Liga Romena","hun.1":"Liga Húngara","aus.1":"A-League","arg.1":"Liga Argentina","arg.2":"2.ª Liga Argentina","mex.1":"Liga Mexicana","kor.1":"Liga Coreana","fra.2":"Ligue 2","ned.2":"Eerste Divisie","bel.2":"2.ª Liga Belga","tur.2":"2.ª Liga Turca","sco.2":"Championship escocês","eng.w.1":"WSL Inglaterra","esp.w.1":"Liga F Espanha","ita.w.1":"Serie A feminina","fra.w.1":"Division 1 feminina","ger.w.1":"Bundesliga feminina","usa.w.1":"NWSL","bra.2":"Brasileirão Série B","mex.2":"Liga Expansión MX","chi.1":"Liga Chilena","per.1":"Liga Peruana","uru.1":"Liga Uruguaia","ecu.1":"Liga Equatoriana","par.1":"Liga Paraguaia","bol.1":"Liga Boliviana","ven.1":"Liga Venezuelana","rsa.1":"Liga Sul-Africana","egy.1":"Liga Egípcia","mar.1":"Liga Marroquina","tun.1":"Liga Tunisina","alg.1":"Liga Argelina","ind.1":"Liga Indiana","tha.1":"Liga Tailandesa","vie.1":"Liga Vietnamita","idn.1":"Liga Indonésia","chn.1":"Liga Chinesa","jpn.2":"J2 League","can.1":"Liga Canadiana","ukr.1":"Liga Ucraniana","srb.1":"Liga Sérvia","bul.1":"Liga Búlgara","svk.1":"Liga Eslovaca","svn.1":"Liga Eslovena","isr.1":"Liga Israelita","cyp.1":"Liga Cipriota","isl.1":"Liga Islandesa","fin.1":"Liga Finlandesa","est.1":"Liga Estónia","lva.1":"Liga Letã","ltu.1":"Liga Lituana","geo.1":"Liga Georgiana","arm.1":"Liga Arménia","aze.1":"Liga Azerbaijana","kaz.1":"Liga Cazaque","uzb.1":"Liga Uzbeque","irn.1":"Liga Iraniana","qat.1":"Liga Catari","uae.1":"Liga Emirados","ger.dfb_pokal":"Taça da Alemanha","fra.coupe_de_france":"Taça de França","eng.trophy":"EFL Trophy","uefa.nations":"Liga das Nações","fifa.world":"Mundial","uefa.euro":"Euro","conmebol.libertadores":"Libertadores","conmebol.sudamericana":"Sul-Americana","concacaf.champions":"Champions CONCACAF","afc.champions":"Champions Ásia","caf.champions":"Champions África","ned.cup":"Taça dos Países Baixos","eng.5":"National League inglesa","esp.w.cup":"Copa de la Reina","caf.confederation":"Taça Confederação CAF","aus.w.1":"A-League feminina","ned.w.1":"Eredivisie feminina","mex.w.1":"Liga MX feminina","hon.1":"Liga Hondurenha","crc.1":"Liga Costa-Riquenha","gua.1":"Liga Guatemalteca","slv.1":"Liga Salvadorenha","fifa.intercontinental":"Taça Intercontinental","nhl":"NHL · Hóquei no gelo"};
-const popularLeagues=["Liga Portugal","Premier League","La Liga","Serie A","Bundesliga","Ligue 1","Liga dos Campeões","Liga Europa","Liga Conferência","Taça de Portugal","Liga Portugal 2","Championship","Eredivisie","Liga Belga","Super Lig turca","Premiership escocesa","Liga Saudita","Brasileirão","MLS","J-League","NHL · Hóquei no gelo"];
+const popularLeagues=["Liga Portugal","Premier League","La Liga","Serie A","Bundesliga","Ligue 1","Liga dos Campeões","Liga Europa","Liga Conferência","Taça de Portugal","Liga Portugal 2","Championship","Segunda Divisão espanhola","Serie B","2. Bundesliga","Liga Suíça","Liga Grega","Eredivisie","Liga Belga","Super Lig turca","Premiership escocesa","Liga Saudita","Brasileirão","MLS","J-League","NHL · Hóquei no gelo"];
 const catalogLeagues=[...popularLeagues,...Object.values(leagueNames).filter(x=>!popularLeagues.includes(x))];
 function leagueRank(l){const i=popularLeagues.indexOf(l);return i<0?popularLeagues.length:i}
 function sortLeagues(a,b){return leagueRank(a)-leagueRank(b)||a.localeCompare(b,"pt")}
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],analysedDay="",seed=Date.now()%100000;
 let contextData={standings:{},injuries:{},forms:{},news:{},extraNews:[],sportsDb:{}},contextLoadedFor="",moneywayData={matches:[],updatedAt:null};
-const leagueCodeByName={"NHL":"nhl","NHL · Hóquei no gelo":"nhl","Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Liga Portugal 2":"por.2","Taça de Portugal":"por.taca","Liga dos Campeões":"uefa.champions","Liga Europa":"uefa.europa","Liga Conferência":"uefa.europa.conf","Liga Belga":"bel.1","Super Lig turca":"tur.1","Premiership escocesa":"sco.1","Liga Saudita":"ksa.1","Brasileirão":"bra.1","J-League":"jpn.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","Süper Lig":"tur.1","MLS":"usa.1","Championship":"eng.2","League One":"eng.3","League Two":"eng.4","Segunda Division":"esp.2","Serie B":"ita.2","2. Bundesliga":"ger.2","3. Liga":"ger.3","Jupiler Pro League":"bel.1","Swiss Super League":"sui.1","Greek Super League":"gre.1","Romania Liga I":"rou.1","Croatia HNL":"cro.1","Hungary NB I":"hun.1","Ekstraklasa":"pol.1","A-League":"aus.1","J1 League":"jpn.1","Primera A":"col.1","Primera Nacional":"arg.2","Czech FNL":"cze.2"};
+const leagueCodeByName={"NHL":"nhl","NHL · Hóquei no gelo":"nhl","Premier League":"eng.1","La Liga":"esp.1","Serie A":"ita.1","Bundesliga":"ger.1","Ligue 1":"fra.1","Primeira Liga":"por.1","Liga Portugal":"por.1","Liga Portugal 2":"por.2","Taça de Portugal":"por.taca","Liga dos Campeões":"uefa.champions","Liga Europa":"uefa.europa","Liga Conferência":"uefa.europa.conf","Liga Belga":"bel.1","Super Lig turca":"tur.1","Premiership escocesa":"sco.1","Liga Saudita":"ksa.1","Brasileirão":"bra.1","J-League":"jpn.1","Champions League":"uefa.champions","UEFA Champions League":"uefa.champions","Europa League":"uefa.europa","UEFA Europa League":"uefa.europa","Conference League":"uefa.europa.conf","UEFA Conference League":"uefa.europa.conf","Copa del Rey":"esp.copa_del_rey","Coppa Italia":"ita.coppa_italia","EFL Cup":"eng.league_cup","FA Cup":"eng.fa","Saudi Pro League":"ksa.1","Eredivisie":"ned.1","Scottish Premiership":"sco.1","Super Lig":"tur.1","Süper Lig":"tur.1","MLS":"usa.1","Championship":"eng.2","League One":"eng.3","League Two":"eng.4","Segunda Division":"esp.2","Serie B":"ita.2","2. Bundesliga":"ger.2","3. Liga":"ger.3","Jupiler Pro League":"bel.1","Swiss Super League":"sui.1","Greek Super League":"gre.1","Romania Liga I":"rou.1","Croatia HNL":"cro.1","Hungary NB I":"hun.1","Ekstraklasa":"pol.1","A-League":"aus.1","J1 League":"jpn.1","Primera A":"col.1","Primera Nacional":"arg.2","Czech FNL":"cze.2","Segunda Divisão espanhola":"esp.2","Liga Suíça":"sui.1","Liga Grega":"gre.1","Swiss Super League":"sui.1"};
 function canonicalLeague(name){const code=leagueCodeByName[name];return code&&leagueNames[code]?leagueNames[code]:name}
 // Nomes de competição tal como a ESPN os escreve no scoreboard "all" -> [código, nome PT]
-const espnLeagueMap={"English Premier League":["eng.1","Premier League"],"LALIGA":["esp.1","La Liga"],"LALIGA 2":["esp.2","Segunda Divisão espanhola"],"Serie A":["ita.1","Serie A"],"Italian Serie B":["ita.2","Serie B"],"Bundesliga":["ger.1","Bundesliga"],"2. Bundesliga":["ger.2","2. Bundesliga"],"Ligue 1":["fra.1","Ligue 1"],"Coupe de France":["fra.coupe_de_france","Taça de França"],"Première Ligue":["fra.w.1","Division 1 feminina"],"Liga Portugal":["por.1","Liga Portugal"],"Taca de Portugal":["por.taca","Taça de Portugal"],"Eredivisie":["ned.1","Eredivisie"],"Keuken Kampioen Divisie":["ned.2","Eerste Divisie"],"KNVB Beker":["ned.cup","Taça dos Países Baixos"],"Dutch Vrouwen Eredivisie":["ned.w.1","Eredivisie feminina"],"Belgian Pro League":["bel.1","Liga Belga"],"EFL Championship":["eng.2","Championship"],"EFL League One":["eng.3","League One"],"EFL League Two":["eng.4","League Two"],"National League":["eng.5","National League inglesa"],"Carabao Cup":["eng.league_cup","EFL Cup"],"EFL Trophy":["eng.trophy","EFL Trophy"],"FA Cup":["eng.fa","FA Cup"],"Women's Super League":["eng.w.1","WSL Inglaterra"],"WSL Players Cup":["eng.w.1","WSL Players Cup"],"SPFL Premiership":["sco.1","Premiership escocesa"],"SPFL Championship":["sco.2","Championship escocês"],"Turkish Super Lig":["tur.1","Super Lig turca"],"Saudi Pro League":["ksa.1","Liga Saudita"],"Japanese J1 League":["jpn.1","J-League"],"Greek Super League":["gre.1","Liga Grega"],"A-League Men":["aus.1","A-League"],"A-League Women":["aus.w.1","A-League feminina"],"MLS":["usa.1","MLS"],"Liga MX Femenil":["mex.w.1","Liga MX feminina"],"Colombian Primera A":["col.1","Liga Colombiana"],"Copa Colombia":["col.1","Taça da Colômbia"],"Argentine Nacional B":["arg.2","2.ª Liga Argentina"],"Argentine Primera B":["arg.2","2.ª Liga Argentina"],"Argentine Trofeo de Campeones":["arg.1","Troféu de Campeões argentino"],"Bolivian Liga Pro/Rel":["bol.1","Liga Boliviana"],"South African Premiership":["rsa.1","Liga Sul-Africana"],"Indian Super League":["ind.1","Liga Indiana"],"Indian Football League":["ind.1","Indian Football League"],"Honduran Liga Nacional":["hon.1","Liga Hondurenha"],"Liga FPD":["crc.1","Liga Costa-Riquenha"],"Guatemalan Liga Nacional":["gua.1","Liga Guatemalteca"],"Salvadoran Primera":["slv.1","Liga Salvadorenha"],"Liga F":["esp.w.1","Liga F Espanha"],"Copa de la Reina":["esp.w.cup","Copa de la Reina"],"Copa del Rey":["esp.copa_del_rey","Copa del Rey"],"Coppa Italia":["ita.coppa_italia","Coppa Italia"],"Italian Supercoppa":["ita.1","Supertaça Italiana"],"UEFA Conference League":["uefa.europa.conf","Liga Conferência"],"UEFA Europa League":["uefa.europa","Liga Europa"],"UEFA Champions League":["uefa.champions","Liga dos Campeões"],"UEFA Women's Champions League":["uefa.wchampions","Champions feminina"],"CAF Champions League":["caf.champions","Champions África"],"CAF Confederation Cup":["caf.confederation","Taça Confederação CAF"],"Intercontinental Cup":["fifa.intercontinental","Taça Intercontinental"],"Eliteserien Pro/Rel":["nor.1","Liga Norueguesa"]};
+const espnLeagueMap={"English Premier League":["eng.1","Premier League"],"LALIGA":["esp.1","La Liga"],"LALIGA 2":["esp.2","Segunda Divisão espanhola"],"Serie A":["ita.1","Serie A"],"Italian Serie B":["ita.2","Serie B"],"Bundesliga":["ger.1","Bundesliga"],"2. Bundesliga":["ger.2","2. Bundesliga"],"Ligue 1":["fra.1","Ligue 1"],"Coupe de France":["fra.coupe_de_france","Taça de França"],"Première Ligue":["fra.w.1","Division 1 feminina"],"Liga Portugal":["por.1","Liga Portugal"],"Taca de Portugal":["por.taca","Taça de Portugal"],"Eredivisie":["ned.1","Eredivisie"],"Keuken Kampioen Divisie":["ned.2","Eerste Divisie"],"KNVB Beker":["ned.cup","Taça dos Países Baixos"],"Dutch Vrouwen Eredivisie":["ned.w.1","Eredivisie feminina"],"Belgian Pro League":["bel.1","Liga Belga"],"EFL Championship":["eng.2","Championship"],"EFL League One":["eng.3","League One"],"EFL League Two":["eng.4","League Two"],"National League":["eng.5","National League inglesa"],"Carabao Cup":["eng.league_cup","EFL Cup"],"EFL Trophy":["eng.trophy","EFL Trophy"],"FA Cup":["eng.fa","FA Cup"],"Women's Super League":["eng.w.1","WSL Inglaterra"],"WSL Players Cup":["eng.w.1","WSL Players Cup"],"SPFL Premiership":["sco.1","Premiership escocesa"],"SPFL Championship":["sco.2","Championship escocês"],"Turkish Super Lig":["tur.1","Super Lig turca"],"Saudi Pro League":["ksa.1","Liga Saudita"],"Japanese J1 League":["jpn.1","J-League"],"Greek Super League":["gre.1","Liga Grega"],"A-League Men":["aus.1","A-League"],"A-League Women":["aus.w.1","A-League feminina"],"MLS":["usa.1","MLS"],"Liga MX Femenil":["mex.w.1","Liga MX feminina"],"Colombian Primera A":["col.1","Liga Colombiana"],"Copa Colombia":["col.1","Taça da Colômbia"],"Argentine Nacional B":["arg.2","2.ª Liga Argentina"],"Argentine Primera B":["arg.2","2.ª Liga Argentina"],"Argentine Trofeo de Campeones":["arg.1","Troféu de Campeões argentino"],"Bolivian Liga Pro/Rel":["bol.1","Liga Boliviana"],"South African Premiership":["rsa.1","Liga Sul-Africana"],"Indian Super League":["ind.1","Liga Indiana"],"Indian Football League":["ind.1","Indian Football League"],"Honduran Liga Nacional":["hon.1","Liga Hondurenha"],"Liga FPD":["crc.1","Liga Costa-Riquenha"],"Guatemalan Liga Nacional":["gua.1","Liga Guatemalteca"],"Salvadoran Primera":["slv.1","Liga Salvadorenha"],"Liga F":["esp.w.1","Liga F Espanha"],"Copa de la Reina":["esp.w.cup","Copa de la Reina"],"Copa del Rey":["esp.copa_del_rey","Copa del Rey"],"Coppa Italia":["ita.coppa_italia","Coppa Italia"],"Italian Supercoppa":["ita.1","Supertaça Italiana"],"UEFA Conference League":["uefa.europa.conf","Liga Conferência"],"UEFA Europa League":["uefa.europa","Liga Europa"],"UEFA Champions League":["uefa.champions","Liga dos Campeões"],"UEFA Women's Champions League":["uefa.wchampions","Champions feminina"],"CAF Champions League":["caf.champions","Champions África"],"CAF Confederation Cup":["caf.confederation","Taça Confederação CAF"],"Intercontinental Cup":["fifa.intercontinental","Taça Intercontinental"],"Eliteserien Pro/Rel":["nor.1","Liga Norueguesa"],"Swiss Super League":["sui.1","Liga Suíça"],"Swiss Challenge League":["sui.2","2.ª Liga Suíça"]};
 function americanToDecimal(v){const n=Number(String(v).replace("+",""));if(!n||Number.isNaN(n))return null;return n>0?1+n/100:1+100/Math.abs(n)}
 
 
@@ -371,11 +371,14 @@ function marketsFor(m){
  const fair=adjustedProbabilities(m);if(!fair)return[];
  const fit=fitPoisson(fair),matrix=scoreMatrix(fit.lh,fit.la);
  const sumWhere=fn=>{let s=0;matrix.forEach((row,h)=>row.forEach((p,a)=>{if(fn(h,a))s+=p}));return s};
- const mk=(market,label,prob,realOdd=null)=>({
-   matchId:m.id,match:`${m.home} x ${m.away}`,league:m.leagueLabel,kickoff:m.kickoffAt,
-   market,label,prob,odd:realOdd||1/prob,real:Boolean(realOdd&&!m.fairOnly),fairOnly:Boolean(m.fairOnly&&realOdd),
-   edge:realOdd&&!m.fairOnly?prob*realOdd-1:-0.03
- });
+ const mk=(market,label,prob,realOdd=null)=>{
+   const bcOdd=!realOdd&&m.betclicMarkets?m.betclicMarkets[norm(label)]:null;
+   const useOdd=realOdd||bcOdd||null;
+   return {matchId:m.id,match:`${m.home} x ${m.away}`,league:m.leagueLabel,kickoff:m.kickoffAt,
+   market,label,prob,odd:useOdd||1/prob,real:Boolean(useOdd&&!m.fairOnly),fairOnly:Boolean(m.fairOnly&&useOdd&&!bcOdd),
+   oddSource:bcOdd?"Betclic PT · real":useOdd?(m.oddsProvider||"real"):"estimada",
+   edge:useOdd&&!m.fairOnly?prob*useOdd-1:-0.03};
+ };
  const list=[
   mk("1X2",`1 · ${m.home}`,fair[0],m.oddsHome),
   mk("1X2","X · Empate",fair[1],m.oddsDraw),
@@ -585,7 +588,7 @@ function injuryCount(code,team){
  return found?count:0;
 }
 async function loadContext(matches){
- const popCodes=new Set(popularLeagues.map(l=>leagueCodeByName[l]).filter(Boolean));const codes=[...new Set(matches.map(leagueCode).filter(Boolean))].sort((a,b)=>(popCodes.has(b)-popCodes.has(a))||((b==="nhl")-(a==="nhl"))).slice(0,18);
+ const popCodes=new Set(popularLeagues.map(l=>leagueCodeByName[l]).filter(Boolean));const codes=[...new Set(matches.map(leagueCode).filter(Boolean))].sort((a,b)=>(popCodes.has(b)-popCodes.has(a))||((b==="nhl")-(a==="nhl"))).slice(0,40);
  const dates=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10).replaceAll("-","")))];
  const signature=codes.join(",")+"|"+dates.join(",");
  if(signature===contextLoadedFor)return;
@@ -634,7 +637,7 @@ async function loadExtraSources(matches){
  feeds.forEach(([source,url])=>jobs.push(fetchJson("https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent(url)).then(d=>{
    (d.items||[]).forEach(it=>contextData.extraNews.push({headline:it.title||"",description:String(it.description||"").replace(/<[^>]+>/g," "),link:it.link||"",source,published:it.pubDate||""}));
  }).catch(()=>{})));
- const dates=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10)))].slice(0,3);
+ const dates=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10)))].slice(0,7);
  dates.forEach(date=>{["Soccer","Ice Hockey"].forEach(sport=>jobs.push(fetchJson(`https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${date}&s=${encodeURIComponent(sport)}`).then(d=>{
    contextData.sportsDb[date]=[...(contextData.sportsDb[date]||[]),...(d.events||[])];
  }).catch(()=>{})))});
@@ -687,7 +690,23 @@ function hockeyFactors(m){
    if(/\b(return\w*|fit|recuper\w*)\b/.test(t))v+=1;
    if(/\b(win|victory|confidence)\b/.test(t))v+=.5});return v};
  const insider=clamp((signal(homeNews)-signal(awayNews))*1.2,-5,5);
+ // Consenso tipsters/mercado (sinal, peso baixo): TipsAudit (previsões públicas)
+ // + mercado sem margem (consenso das casas) + Moneyway (consenso apostadores).
+ // Nunca copia pick como decisão: contexto JG manda; sem fonte, "sem dados".
+ const tipsP=m.fairProbabilities?[m.fairProbabilities.home,m.fairProbabilities.draw,m.fairProbabilities.away]:null;
+ const mktP=(m.oddsHome&&m.oddsDraw&&m.oddsAway)?(()=>{const r=[1/m.oddsHome,1/m.oddsDraw,1/m.oddsAway],t=r[0]+r[1]+r[2];return r.map(x=>x/t)})():null;
+ const consParts=[tipsP,mktP].filter(Boolean);
+ let consValue=0,consDetail="Sem dados de consenso tipsters/mercado neste jogo (TipsAudit/Moneyway não cobrem); fator neutro.",consConf="sem dados";
+ if(consParts.length){
+   const avg=[0,1,2].map(i=>consParts.reduce((a,x)=>a+x[i],0)/consParts.length);
+   const favs=consParts.map(x=>x.indexOf(Math.max(...x)));
+   const agreeN=favs.filter(f=>f===favs[0]).length;
+   consValue=clamp((avg[0]-avg[2])*6,-5,5);consConf=consParts.length>=3?"média":consParts.length===2?"baixa/média":"baixa";
+   consDetail=`Consenso ${consParts.length} fonte(s) pública(s) (${[tipsP?"TipsAudit":"",mktP?"mercado sem margem":"",""].filter(Boolean).join(" + ")}): 1 ${pct(avg[0])} · X ${pct(avg[1])} · 2 ${pct(avg[2])}; concordância ${agreeN}/${consParts.length} no favorito ${["casa","empate","visitante"][favs[0]]}${agreeN<consParts.length?" — divergência entre fontes, sinal fraco":""}. Peso baixo (0,03): é só sinal para a conclusão, nunca copia pick como decisão; contexto/prestação JG manda.`;
+   m._consensus={avg,agree:agreeN,total:consParts.length};
+ } else m._consensus=null;
  const factors=[
+  {name:"Consenso tipsters/mercado (sinal, peso baixo)",value:consValue,weight:.03,confidence:consConf,detail:consDetail},
   {name:"Moneyway (dinheiro matched)",value:0,weight:.03,confidence:"sem dados",detail:"Sem Moneyway de hóquei na fonte atual; fator neutro, sem inventar fluxo de dinheiro."},
   {name:"Desempenho e forma",value:quality,weight:.26,confidence:hr&&ar?"média":"baixa",detail:`Registo V-D-OTL ${m.homeRecord||"—"} vs ${m.awayRecord||"—"}; % de pontos ${hr?pct(hr.ptsPct):"—"} vs ${ar?pct(ar.ptsPct):"—"}.`},
   {name:"Para o que jogam / objetivo",value:objective,weight:.22,confidence:hs&&as?"média":"baixa",detail:objectiveDetail},
@@ -779,7 +798,16 @@ function automaticFactors(m){
  const homeNews=teamNews(m.home),awayNews=teamNews(m.away);
  const insider=clamp((signalScore(homeNews)-signalScore(awayNews))*1.2,-5,5);
  const insiderDetail=(homeNews.length||awayNews.length)?`Sinais públicos recentes (ESPN/BBC/Sky, peso baixo): ${[...homeNews,...awayNews].slice(0,3).map(a=>(a.source?a.source+": ":"")+a.headline).join(" · ")}`:"Sem sinais públicos/insider verificáveis nas notícias da liga; fator neutro, sem rumores inventados.";
+ const tipsP2=m.fairProbabilities?[m.fairProbabilities.home,m.fairProbabilities.draw,m.fairProbabilities.away]:null;
+ const mktP2=(m.oddsHome&&m.oddsDraw&&m.oddsAway)?(()=>{const r=[1/m.oddsHome,1/m.oddsDraw,1/m.oddsAway],t=r[0]+r[1]+r[2];return r.map(x=>x/t)})():null;
+ const consParts2=[tipsP2,mktP2,(mw&&Array.isArray(mw.shares))?mw.shares:null].filter(Boolean);
+ let consValue2=0,consDetail2="Sem dados de consenso tipsters/mercado neste jogo; fator neutro.",consConf2="sem dados";
+ if(consParts2.length){const avg=[0,1,2].map(i=>consParts2.reduce((a,x)=>a+x[i],0)/consParts2.length);const favs=consParts2.map(x=>x.indexOf(Math.max(...x)));const agreeN=favs.filter(f=>f===favs[0]).length;
+  consValue2=clamp((avg[0]-avg[2])*6,-5,5);consConf2=consParts2.length>=3?"média":consParts2.length===2?"baixa/média":"baixa";
+  consDetail2=`Consenso ${consParts2.length} fonte(s) pública(s) (${[tipsP2?"TipsAudit":"",mktP2?"mercado sem margem":"",mw?"Moneyway":""].filter(Boolean).join(" + ")}): 1 ${pct(avg[0])} · X ${pct(avg[1])} · 2 ${pct(avg[2])}; concordância ${agreeN}/${consParts2.length} no favorito ${["casa","empate","visitante"][favs[0]]}${agreeN<consParts2.length?" — divergência, sinal fraco":""}. Peso baixo (0,03): sinal para a conclusão, nunca copia pick; contexto JG manda.`;
+  m._consensus={avg,agree:agreeN,total:consParts2.length};}else m._consensus=null;
  const factors=[
+  {name:"Consenso tipsters/mercado (sinal, peso baixo)",value:consValue2,weight:.03,confidence:consConf2,detail:consDetail2},
   {name:"Moneyway (dinheiro matched)",value:moneywayValue,weight:.03,confidence:moneywayConfidence,detail:moneywayDetail},
   {name:"Desempenho e forma",value:quality,weight:.30,confidence:(homeRecord||espn.homeForm)?"média/alta":"baixa",detail:`Registo ${m.homeRecord||espn.homeRecord||"—"} vs ${m.awayRecord||espn.awayRecord||"—"}; forma ${espn.homeForm||"—"} vs ${espn.awayForm||"—"}.`},
   {name:"Para o que jogam / objetivo",value:objective,weight:.30,confidence:hs&&as?"alta":"média",detail:objectiveDetail},
@@ -915,7 +943,7 @@ function adjustedProbabilities(m){
 // usa no navegador (sem chave, sem login, CORS aberto), rotuladas "Betclic PT".
 // Se falhar, ficam as odds das outras fontes, sempre rotuladas pela fonte.
 let betclicOddsCount=0;
-const betclicLeagueMap={"portugal liga portugal":"Liga Portugal","portugal liga portugal betclic":"Liga Portugal","portugal primeira liga":"Liga Portugal","portugal taca de portugal":"Taça de Portugal","portugal liga portugal 2":"Liga Portugal 2","portugal segunda liga":"Liga Portugal 2","inglaterra premier league":"Premier League","inglaterra championship":"Championship","espanha la liga":"La Liga","espanha primera division":"La Liga","italia serie a":"Serie A","alemanha bundesliga":"Bundesliga","franca ligue 1":"Ligue 1","holanda eredivisie":"Eredivisie","belgica jupiler pro league":"Liga Belga","belgica primeira divisao":"Liga Belga","turquia superliga":"Super Lig turca","turquia super lig":"Super Lig turca","escocia premiership":"Premiership escocesa","arabia saudita liga profissional":"Liga Saudita","arabia saudita premier league":"Liga Saudita","brasil brasileirao":"Brasileirão","brasil serie a":"Brasileirão","eua mls":"MLS","estados unidos mls":"MLS","japao j league":"J-League","japao j1 league":"J-League","europa liga dos campeoes":"Liga dos Campeões","europa champions league":"Liga dos Campeões","europa liga europa":"Liga Europa","europa liga conferencia":"Liga Conferência"};
+const betclicLeagueMap={"portugal liga portugal":"Liga Portugal","portugal liga portugal betclic":"Liga Portugal","portugal primeira liga":"Liga Portugal","portugal taca de portugal":"Taça de Portugal","portugal liga portugal 2":"Liga Portugal 2","portugal segunda liga":"Liga Portugal 2","inglaterra premier league":"Premier League","inglaterra championship":"Championship","espanha la liga":"La Liga","espanha primera division":"La Liga","italia serie a":"Serie A","alemanha bundesliga":"Bundesliga","franca ligue 1":"Ligue 1","holanda eredivisie":"Eredivisie","belgica jupiler pro league":"Liga Belga","belgica primeira divisao":"Liga Belga","turquia superliga":"Super Lig turca","turquia super lig":"Super Lig turca","escocia premiership":"Premiership escocesa","arabia saudita liga profissional":"Liga Saudita","arabia saudita premier league":"Liga Saudita","brasil brasileirao":"Brasileirão","brasil serie a":"Brasileirão","eua mls":"MLS","estados unidos mls":"MLS","japao j league":"J-League","japao j1 league":"J-League","europa liga dos campeoes":"Liga dos Campeões","europa champions league":"Liga dos Campeões","europa liga europa":"Liga Europa","europa liga conferencia":"Liga Conferência","espanha la liga 2":"Segunda Divisão espanhola","espanha segunda divisao":"Segunda Divisão espanhola","espanha laliga 2":"Segunda Divisão espanhola","italia serie b":"Serie B","alemanha 2 bundesliga":"2. Bundesliga","alemanha bundesliga 2":"2. Bundesliga","suica superliga":"Liga Suíça","suica super league":"Liga Suíça","grecia superliga":"Liga Grega","grecia super league":"Liga Grega","inglaterra league one":"League One","franca ligue 2":"Ligue 2","holanda eerste divisie":"Eerste Divisie"};
 function pbVarint(n){const out=[];let x=BigInt(n);while(true){const b=Number(x&127n);x>>=7n;if(x)out.push(b|128);else{out.push(b);break}}return out}
 const pbStr=(num,str)=>{const d=new TextEncoder().encode(str);return[...pbVarint((num<<3)|2),...pbVarint(d.length),...d]};
 const pbNum=(num,n)=>[...pbVarint(num<<3),...pbVarint(n)];
@@ -945,9 +973,9 @@ async function betclicCall(payload,method){
  }finally{clearTimeout(timer)}
 }
 async function betclicList(){
- try{const cached=JSON.parse(localStorage.getItem("jg-betclic-v1")||"null");
+ try{const cached=JSON.parse(localStorage.getItem("jg-betclic-v2")||"null");
   if(cached&&Date.now()-cached.ts<5*60e3&&Array.isArray(cached.list))return cached}catch(e){}
- const offsets=[0,40,80,120,160,200,240,280,320,360,400,440];
+ const offsets=Array.from({length:24},(_,i)=>i*40);
  const pages=await Promise.allSettled(offsets.map(off=>betclicCall([...pbStr(1,"football"),...pbStr(2,"pt"),...pbNum(4,off),...pbNum(5,40)],"GetMatchesBySportWithNotifications")));
  const list=[];const seen=new Set();
  pages.forEach(pg=>{if(pg.status!=="fulfilled")return;
@@ -960,24 +988,57 @@ async function betclicList(){
    })}catch(e){}
  });
  const data={ts:Date.now(),list,odds:{}};
- try{localStorage.setItem("jg-betclic-v1",JSON.stringify(data))}catch(e){}
+ try{localStorage.setItem("jg-betclic-v2",JSON.stringify(data))}catch(e){}
  return data;
 }
-async function betclicOddsFor(id){
- const msg=await betclicCall([...pbNum(1,BigInt(id)),...pbStr(2,"pt"),...pbStr(3,"ca_ftb_rslt")],"GetMatchWithNotification");
+async function betclicOddsFor(id,home,away){
+ // Detalhe Betclic: extrai 1X2 + mercados reais (dupla hipótese, golos,
+ // ambas marcam, golos da equipa, handicap, intervalo, resultado correto,
+ // cantos/remates se existirem) mapeados para os rótulos JG.
+ const msg=await betclicCall([...pbNum(1,BigInt(id)),...pbStr(2,"pt"),...pbStr(3,"ca_ftb_all")],"GetMatchWithNotification");
  const top=pbParse(pbParse(pbParse(msg)[0][2])[0][2]);
- for(const[, ,sv]of pbFields(top,11)){
-  for(const[, ,mv]of pbFields(pbParse(sv),3)){
+ const collect=(buf,out,depth=0)=>{if(depth>6)return;let fields;try{fields=pbParse(buf)}catch(e){return}
+   const nameF=pbField(fields,10),oddF=pbField(fields,12);
+   if(nameF&&oddF&&oddF[1]===1){const nm=pbText(nameF[2]),od=Number(oddF[2]);if(nm&&od>1)out.push({name:nm,odd:od});return}
+   fields.forEach(f=>{if(f[1]===2)collect(f[2],out,depth+1)});};
+ const markets={};let odds=null;
+ const put=(label,odd)=>{if(label&&odd>1)markets[norm(label)]=odd};
+ for(const[, ,sv]of pbFields(top,11))for(const[, ,mv]of pbFields(pbParse(sv),3)){
    const market=pbParse(mv);
-   if(pbText(pbField(market,2)?.[2]||new Uint8Array())!=="Resultado (Tempo Regulamentar)")continue;
-   const sels=pbFields(market,16).map(([, ,xv])=>{const x=pbParse(xv);
-    return{name:pbText(pbField(x,10)?.[2]||new Uint8Array()),odd:Number(pbField(x,12)?.[2])}});
-   const draw=sels.find(x=>norm(x.name)==="empate");
-   const rest=sels.filter(x=>norm(x.name)!=="empate");
-   if(draw&&rest.length>=2&&rest[0].odd>1&&draw.odd>1&&rest[1].odd>1)return[rest[0].odd,draw.odd,rest[1].odd];
-  }
+   const mname=pbText(pbField(market,2)?.[2]||new Uint8Array());
+   const mname3=pbText(pbField(market,3)?.[2]||new Uint8Array());
+   const sels=[];collect(mv,sels);
+   const mn=norm(mname),mn3=norm(mname3);
+   if(mname==="Resultado (Tempo Regulamentar)"){
+     const draw=sels.find(x=>norm(x.name)==="empate"),rest=sels.filter(x=>norm(x.name)!=="empate");
+     if(draw&&rest.length>=2)odds=[rest[0].odd,draw.odd,rest[1].odd];
+   }else if(mn==="resultado duplo"){
+     sels.forEach(x=>{const n=norm(x.name);
+       if(n.includes("empate")&&norm(home)&&n.includes(norm(home).split(" ")[0]))put(`1X · ${home} ou empate`,x.odd);
+       else if(n.includes("empate"))put(`X2 · Empate ou ${away}`,x.odd);
+       else put(`12 · ${home} ou ${away}`,x.odd);});
+   }else if(mn.startsWith("total de golos")){
+     sels.forEach(x=>{const mm=x.name.toLowerCase().match(/(acima|abaixo) de ([0-9]+[.,][0-9]+)/);if(mm)put(`${mm[1]==="acima"?"Mais":"Menos"} de ${mm[2].replace(".",",")} golos`,x.odd);});
+   }else if(mn==="as duas equipas marcam"){
+     sels.forEach(x=>{if(norm(x.name)==="sim")put("Ambas marcam · Sim",x.odd);if(norm(x.name)==="nao")put("Ambas marcam · Não",x.odd);});
+   }else if(mn.endsWith("total de golos")&&mn!=="total de golos acima abaixo"){
+     const team=mname.replace(/\s*-\s*Total de golos$/i,"");
+     sels.forEach(x=>{const mm=x.name.toLowerCase().match(/(acima|abaixo) de ([0-9]+[.,][0-9]+)/);if(mm)put(`${team} ${mm[1]==="acima"?"mais":"menos"} de ${mm[2].replace(".",",")} golos`,x.odd);});
+   }else if(mn.includes("handicap")&&!mn.includes("primeira")&&!mn.includes("segunda")){
+     sels.forEach(x=>{const mm=x.name.match(/^(.+?)\s*\(([+-]\d+[.,]5)\)$/);if(mm)put(`${mm[1].trim()} handicap ${mm[2].replace(".",",")}`,x.odd);});
+   }else if(mn3.includes("primeira parte")&&mn==="resultado"){
+     sels.forEach(x=>{const n=norm(x.name);
+       if(n==="empate")put("Intervalo X · Empate",x.odd);
+       else if(norm(home)&&n.includes(norm(home).split(" ")[0]))put(`Intervalo 1 · ${home}`,x.odd);
+       else put(`Intervalo 2 · ${away}`,x.odd);});
+   }else if(mn.startsWith("resultado correcto")||mn.startsWith("resultado correto")){
+     sels.forEach(x=>{const mm=x.name.match(/(\d+)\s*[-:]\s*(\d+)/);if(mm)put(`Resultado correto · ${home} ${mm[1]}-${mm[2]} ${away}`,x.odd);});
+   }else if(/cantos|remates/.test(mn)){
+     const kind=mn.includes("cantos")?"cantos":mn.includes("baliza")?"remates à baliza":"remates";
+     sels.forEach(x=>{const mm=x.name.toLowerCase().match(/(acima|abaixo) de ([0-9]+[.,][0-9]+)/);if(mm)put(`${mm[1]==="acima"?"Mais":"Menos"} de ${mm[2].replace(".",",")} ${kind} no jogo`,x.odd);});
+   }
  }
- return null;
+ return odds?{odds,markets}:null;
 }
 async function applyBetclicOdds(sameTeam){
  betclicOddsCount=0;
@@ -989,29 +1050,30 @@ async function applyBetclicOdds(sameTeam){
   const dup=allMatches.find(m=>m.sport!=="hockey"&&Math.abs(new Date(m.kickoffAt).getTime()-t)<=2*3600e3&&sameTeam(m.home,b.home)&&sameTeam(m.away,b.away));
   const leagueLabel=betclicLeagueMap[norm(b.comp)]||null;
   if(dup)jobs.push({b,target:dup,prio:popularLeagues.includes(dup.leagueLabel)?0:2});
-  else if(leagueLabel&&popularLeagues.includes(leagueLabel))jobs.push({b,target:null,leagueLabel,prio:1});
+  else if(leagueLabel)jobs.push({b,target:null,leagueLabel,prio:popularLeagues.includes(leagueLabel)?1:3});
  });
  jobs.sort((a,b2)=>a.prio-b2.prio||new Date(a.b.kickoffAt)-new Date(b2.b.kickoffAt));
- const queue=jobs.slice(0,80);let idx=0;
+ const queue=jobs.slice(0,260);let idx=0;
  const worker=async()=>{while(idx<queue.length){const job=queue[idx++];
   try{
-   let odds=data.odds[job.b.id];
-   if(!odds){odds=await betclicOddsFor(job.b.id);if(odds)data.odds[job.b.id]=odds}
-   if(!odds)continue;
+   let det=data.odds[job.b.id];
+   if(!det||Array.isArray(det)){det=await betclicOddsFor(job.b.id,job.target?job.target.home:job.b.home,job.target?job.target.away:job.b.away);if(det)data.odds[job.b.id]=det}
+   if(!det)continue;
+   const odds=det.odds;
    if(job.target){job.target.oddsHome=odds[0];job.target.oddsDraw=odds[1];job.target.oddsAway=odds[2];
-    job.target.oddsProvider="Betclic PT · real";job.target.fairOnly=false;job.target.betclicId=job.b.id}
-   else allMatches.push({id:"betclic-"+job.b.id,home:job.b.home,away:job.b.away,league:job.b.comp,leagueCode:leagueCodeByName[job.leagueLabel]||"",leagueLabel:job.leagueLabel,kickoffAt:job.b.kickoffAt,status:"PRE",sport:"football",venue:"",oddsHome:odds[0],oddsDraw:odds[1],oddsAway:odds[2],oddsProvider:"Betclic PT · real",betclicId:job.b.id});
+    job.target.oddsProvider="Betclic PT · real";job.target.fairOnly=false;job.target.betclicId=job.b.id;job.target.betclicMarkets=det.markets}
+   else allMatches.push({id:"betclic-"+job.b.id,home:job.b.home,away:job.b.away,league:job.b.comp,leagueCode:leagueCodeByName[job.leagueLabel]||"",leagueLabel:job.leagueLabel,kickoffAt:job.b.kickoffAt,status:"PRE",sport:"football",venue:"",oddsHome:odds[0],oddsDraw:odds[1],oddsAway:odds[2],oddsProvider:"Betclic PT · real",betclicId:job.b.id,betclicMarkets:det.markets});
    betclicOddsCount++;
   }catch(e){}
  }};
- await Promise.all(Array.from({length:12},worker));
- try{localStorage.setItem("jg-betclic-v1",JSON.stringify(data))}catch(e){}
+ await Promise.all(Array.from({length:16},worker));
+ try{localStorage.setItem("jg-betclic-v2",JSON.stringify(data))}catch(e){}
 }
 
 async function loadData(){try{
  $("status").textContent="A carregar jogos, odds e Moneyway...";
  await loadMoneyway();
- const espnDates=[...Array(3)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d.toISOString().slice(0,10).replace(/-/g,"")});
+ const espnDates=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")});
  const nhlDates=[-2,-1,0,1,2,3].map(i=>{const d=new Date();d.setDate(d.getDate()+i);return d.toISOString().slice(0,10).replace(/-/g,"")});
  const settled=await Promise.allSettled([fetchJson("https://asianscore.com/api/scores"),fetchJson("https://tipsaudit.com/api/v1/predictions"),...espnDates.map(d=>fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${d}&limit=300`)),...nhlDates.map(d=>fetchJson(`https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=${d}&limit=100`))]);
  const [scores,fair]=settled;const espnDays=settled.slice(2,2+espnDates.length);const nhlDays=settled.slice(2+espnDates.length);
@@ -1255,7 +1317,7 @@ async function analyseSelected(){try{
  const correctScores=[...all].filter(s=>s.isCorrectScore).sort((a,b)=>b.prob-a.prob);
  const statSelections=[...all].filter(s=>s.isStat&&s.foundation>=2&&s.prob>=.18&&s.prob<=.85).sort((a,b)=>b.score-a.score);
  const moneywayGames=matches.filter(m=>findMoneyway(m)).length;
- const statsHtml="<h3 style=\"margin-top:20px\">Estatísticas das análises escolhidas</h3>"+analysed.slice(0,40).map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
+ const statsHtml="<h3 style=\"margin-top:20px\">Estatísticas das análises escolhidas</h3>"+analysed.slice(0,80).map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
   const row=(label,h,a)=>`<tr><td>${label}</td><td>${h}</td><td>${a}</td></tr>`;
   const fmt=(v,d=2)=>v===null||v===undefined?"—":Number(v).toFixed(d).replace(".",",");
   return `<details open><summary><strong>${esc(m.home)} x ${esc(m.away)}</strong> · ${esc(m.leagueLabel)}</summary><table><thead><tr><th>Estatística</th><th>${esc(m.home)}</th><th>${esc(m.away)}</th></tr></thead><tbody>
@@ -1299,7 +1361,7 @@ async function analyseSelected(){try{
  +(isHockey?"":sec("Empate — análise séria",(()=>{const dc=m._drawContext;if(!dc)return "sem dados";return `<strong>Score contextual ${dc.score}/100 · probabilidade contextual ${pct(dc.prob)}</strong> (independente das odds; calibrada ${pct(dc.probCal)}, odd de referência ${odd(dc.oddUsed)}, EV ${dc.ev.toFixed(2).replace(".",",")}) · confiança <strong>${esc(dc.confidence)}</strong>.<br>`+dc.components.map(c=>`<strong>${esc(c.name)}</strong> (${c.impact>=0?"+":""}${(c.impact*100).toFixed(1).replace(".",",")} pp): ${esc(c.detail)}`).join("<br>")+`<br><strong>Cenários de empate prováveis:</strong> ${dc.scenarios.map(x=>x.score+" "+pct(x.prob)).join(" · ")} (Poisson dos golos esperados; 0-0/1-1 dominam em perfil baixo, 2-2 só com ataques fortes).<br><strong>${esc(dc.verdict)}.</strong> ${esc(dc.verdictDetail)}`})()))
  +sec("Cenários prováveis",`Monte Carlo 10.000: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)}. Cenário central pelos golos esperados ${sim.lh.toFixed(1).replace(".",",")}–${sim.la.toFixed(1).replace(".",",")}; cenário de empate ganha peso se o ritmo for baixo e o empate servir a ambos; cenário de goleada só com desequilíbrio ofensivo confirmado nos onzes.`)
  +sec("Riscos — o que pode correr mal",`${m._risk&&m._risk.notes.length?esc(m._risk.notes.join("; "))+". ":""}Rotação não confirmada, lesões tardias, expulsão, penálti e eficácia de finalização podem virar qualquer leitura. Confiança dos dados: <strong>${esc(m._risk?m._risk.confidence:"baixa")}</strong>${m._risk&&m._risk.confidence==="baixa"?" ⚠ dados fracos — tratar com cautela extra":""}. Dados em falta: ${missing.join(", ")}.`);
- return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${deep}${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?(isHockey?`Modelo JG vencedor casa/visitante: ${pct(mp[0])} / ${pct(mp[2])}`:`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`):"Modelo JG: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}.${sdb?` · TheSportsDB confirma o jogo (${esc(sdb.strLeague||"")}${sdb.intHomeScore!==null&&sdb.intHomeScore!==undefined&&sdb.intHomeScore!==""?`, resultado registado ${esc(sdb.intHomeScore)}-${esc(sdb.intAwayScore)}`:""})`:""}${xnews.length?` · Notícias BBC/Sky sobre as equipas: ${xnews.slice(0,2).map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.source)}: ${esc(a.headline)}</a>`).join(" · ")}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(m.home+" "+m.away+" convocatória lesões site oficial clube competição")}" target="_blank" rel="noopener">Confirmar convocatórias/lesões em fonte oficial</a></p>`})()}</details>`}).join("");
+ return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${deep}${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?(isHockey?`Modelo JG vencedor casa/visitante: ${pct(mp[0])} / ${pct(mp[2])}`:`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`):"Modelo JG: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${m._consensus?` · consenso tipsters/mercado (${m._consensus.total} fontes, concordância ${m._consensus.agree}/${m._consensus.total}): ${m._consensus.avg.map(v=>pct(v)).join(" / ")} — sinal peso baixo, contexto JG manda`:" · consenso tipsters/mercado: sem dados"}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}.${sdb?` · TheSportsDB confirma o jogo (${esc(sdb.strLeague||"")}${sdb.intHomeScore!==null&&sdb.intHomeScore!==undefined&&sdb.intHomeScore!==""?`, resultado registado ${esc(sdb.intHomeScore)}-${esc(sdb.intAwayScore)}`:""})`:""}${xnews.length?` · Notícias BBC/Sky sobre as equipas: ${xnews.slice(0,2).map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.source)}: ${esc(a.headline)}</a>`).join(" · ")}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(m.home+" "+m.away+" convocatória lesões site oficial clube competição")}" target="_blank" rel="noopener">Confirmar convocatórias/lesões em fonte oficial</a></p>`})()}</details>`}).join("");
  $("topSelections").innerHTML=matches.length?leituraJornadaHtml(analysed)+`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado só como apoio de peso baixo (0,03): contexto/prestação decide, dinheiro/odds nunca decidem sozinhos.</p>`+table("Seleções mais fortes pelo contexto/prestação (odd alta pode ser apontada)",bestProb)+drawsHtml+table("Resultados corretos mais prováveis pela prestação das equipas (odds não definem)",correctScores)+table("Remates, remates à baliza e cantos pela prestação (odd estimada, a confirmar Betano/Betclic)",statSelections)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
  }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
  showTab("analysis");
@@ -1430,7 +1492,7 @@ async function buildMultiples(){try{
   <p class="note">${r.legs.length} seleções · probabilidade ${pct(r.prob)} · retorno esperado/€1: €${r.ev.toFixed(2)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">${esc(shortRationale(s))}</span>${legDetails(s)}</div>
-  <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
+  <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}</span></div></div>`).join("")}
   </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar estas múltiplas. Seleciona mais ligas ou jogos.</p>";
  if(results.length<5&&results.length>0)$("multiplesList").innerHTML+=`<p class="note">Só foi possível montar ${results.length} múltipla(s) com os jogos selecionados. Adiciona mais ligas/jogos para completar as cinco.</p>`;
  if(mode==="onlyCorrectScoresNHL"){
