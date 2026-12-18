@@ -223,6 +223,10 @@ function hasOdds(m){return m.sport==="hockey"?Boolean(m.oddsHome&&m.oddsAway):Bo
 // ainda "PRE" às 08:53). Excluir pelo relógio, não só por FT, com 5 min de
 // tolerância para relógios ligeiramente diferentes. O separador LIVE não usa isto.
 const PRE_MATCH_GRACE_MS=5*60e3;
+// Regra João (2026-12-18): nenhuma seleção com odd abaixo de 1,15 entra em
+// qualquer múltipla (normais, Segura, empates, resultados corretos futebol/NHL,
+// MAXIMUM 500 e LIVE). Sem teto máximo de odd.
+const MIN_MULTIPLE_ODD=1.15;
 function isPreMatchEligible(m,now=Date.now()){const t=new Date(m&&m.kickoffAt).getTime();return Boolean(m)&&m.status!=="FT"&&Number.isFinite(t)&&t>=now-PRE_MATCH_GRACE_MS}
 function poissonPmf(lambda,k){let p=Math.exp(-lambda);for(let i=1;i<=k;i++)p*=lambda/i;return p}
 function scoreMatrix(lh,la){
@@ -1222,6 +1226,7 @@ async function buildMultiples(){try{
    // Defesa extra: a análise pode ter sido feita antes do apito inicial e a
    // múltipla só montada depois — nenhum jogo já começado (além da tolerância) entra.
    .filter(s=>Number.isFinite(new Date(s.kickoff).getTime())&&new Date(s.kickoff).getTime()>=buildNow-PRE_MATCH_GRACE_MS)
+   .filter(s=>Number.isFinite(s.odd)&&s.odd>=MIN_MULTIPLE_ODD) // odd <1,15 nunca entra em múltipla
    .filter(s=>{
      if(s.isCorrectScore&&s.isHockey)return mode==="onlyCorrectScoresNHL"&&includeEstimated&&s.nhlCsGreatCause&&s.foundation>=2&&(s.confidence==="média-alta"||s.confidence==="alta")&&(s.contextScore||0)>=70&&Math.abs(s.contextSupport||0)>=.45&&!(s.nhlFlags||[]).length&&s.prob>=.035&&s.prob<=.30; // NHL CS: só com grande causa favorável, sem isso não monta
      if(s.isCorrectScore)return (mode==="includeCorrectScores"||mode==="onlyCorrectScores")&&includeEstimated&&s.foundation>=2&&s.confidence!=="baixa"&&(s.contextScore||0)>=42&&(s.contextSupport||0)>=.15&&!(s.severeAlerts||0)&&s.prob>=.03&&s.prob<=.30; // sem teto de odd: placar pela prestação/contexto, com auditoria
@@ -1347,6 +1352,7 @@ async function buildMaximum500(){try{
  const all=analysedAll.flatMap(x=>x.selections);
  const audit=s=>{
    const reasons=[];
+   if(!(Number.isFinite(s.odd)&&s.odd>=MIN_MULTIPLE_ODD))reasons.push("odd abaixo de 1,15 (eliminada de todas as múltiplas)");
    if(s.isDraw){
      // Empate auditado pelo contexto (equilíbrio, objetivo dos dois, calendário,
      // rotação, lesões/castigos), nunca só pela odd: exige probabilidade contextual
@@ -1564,7 +1570,7 @@ function liveWatchLinks(g){
  <p class="note">Procurar este jogo: <a href="https://www.google.com/search?q=${qb}" target="_blank" rel="noopener">na Betclic</a> · <a href="https://www.google.com/search?q=${qn}" target="_blank" rel="noopener">na Betano</a>. A transmissão depende dos direitos de cada competição; Liga Portugal não está nas streams das casas (é dos canais de TV). Exige conta nas casas licenciadas.</p>`;
 }
 function liveEligible(s){
- return s.known&&s.dataConfidence!=="baixa"&&!(s.severeAlerts||0)&&(s.alertScore||0)<=2&&s.prob>=0.25&&s.prob<=0.80&&s.remaining>=8&&!/Sem mais golos/.test(s.label); // live futebol/NHL: estado+contexto auditado, sem alertas graves; favorito live não chega
+ return s.odd>=MIN_MULTIPLE_ODD&&s.known&&s.dataConfidence!=="baixa"&&!(s.severeAlerts||0)&&(s.alertScore||0)<=2&&s.prob>=0.25&&s.prob<=0.80&&s.remaining>=8&&!/Sem mais golos/.test(s.label); // live futebol/NHL: estado+contexto auditado, sem alertas graves; favorito live não chega
 }
 async function refreshLive(){
  try{
