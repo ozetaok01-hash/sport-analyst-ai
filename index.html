@@ -1036,6 +1036,75 @@ function renderGames(){
  });
 }
 
+
+function explicacaoAposta(s,m){
+ const L=s.label;
+ const need=n=>{const v=parseFloat(String(n).replace(",","."));return Number.isFinite(v)?Math.floor(v)+1:null};
+ let mm;
+ if(s.isCorrectScore)return `Ganha só se o resultado final for exatamente ${s.scoreline||"o placar indicado"} (${m.home} x ${m.away}). Qualquer outro placar perde.`;
+ if(s.isDraw||/^X ·/.test(L))return `Ganha se o jogo terminar empatado, qualquer que seja o placar (0-0, 1-1, 2-2...). Se uma equipa vencer, perde.`;
+ if(/^1 ·/.test(L))return `Ganha se ${m.home} vencer o jogo. Empate ou vitória de ${m.away} perde.`;
+ if(/^2 ·/.test(L))return `Ganha se ${m.away} vencer o jogo. Empate ou vitória de ${m.home} perde.`;
+ if(/^1X/.test(L))return `Ganha se ${m.home} vencer ou empatar. Só perde se ${m.away} vencer.`;
+ if(/^X2/.test(L))return `Ganha se ${m.away} vencer ou empatar. Só perde se ${m.home} vencer.`;
+ if(/^12/.test(L))return `Ganha se houver vencedor (${m.home} ou ${m.away}). Só perde no empate.`;
+ if(/^DNB 1/.test(L))return `Ganha se ${m.home} vencer; no empate a aposta é devolvida (empate anula); perde se ${m.away} vencer.`;
+ if(/^DNB 2/.test(L))return `Ganha se ${m.away} vencer; no empate a aposta é devolvida (empate anula); perde se ${m.home} vencer.`;
+ if(L.includes("Ambas marcam · Sim"))return `Ganha se as duas equipas marcarem pelo menos um golo cada. Se uma ficar a zero, perde.`;
+ if(L.includes("Ambas marcam · Não"))return `Ganha se pelo menos uma equipa não marcar. Se as duas marcarem, perde.`;
+ if((mm=L.match(/^Mais de ([\d,]+) golos$/)))return `Ganha se houver pelo menos ${need(mm[1])} golos no total do jogo.`;
+ if((mm=L.match(/^Menos de ([\d,]+) golos$/)))return `Ganha se houver no máximo ${Math.floor(parseFloat(mm[1].replace(",",".")))} golos no total do jogo.`;
+ if((mm=L.match(/^(.+) mais de ([\d,]+) golos$/)))return `Ganha se ${mm[1]} marcar pelo menos ${need(mm[2])} golos.`;
+ if((mm=L.match(/^(.+) menos de ([\d,]+) golos$/)))return `Ganha se ${mm[1]} marcar no máximo ${Math.floor(parseFloat(mm[2].replace(",",".")))} golos.`;
+ if((mm=L.match(/mais de ([\d,]+) (remates à baliza|remates|cantos)/i)))return `Ganha se houver pelo menos ${need(mm[1])} ${mm[2]} na contagem oficial do mercado escolhido.`;
+ if((mm=L.match(/menos de ([\d,]+) (remates à baliza|remates|cantos)/i)))return `Ganha se houver no máximo ${Math.floor(parseFloat(mm[1].replace(",",".")))} ${mm[2]} na contagem oficial do mercado escolhido.`;
+ if(L.startsWith("Mais cantos"))return `Ganha se a equipa indicada terminar com mais cantos do que a adversária; empate em cantos perde (confirmar regra da casa).`;
+ if(L.includes("baliza a zero"))return `Ganha se a equipa indicada não sofrer nenhum golo.`;
+ if(L.includes("vence sem sofrer"))return `Ganha só se a equipa indicada vencer e não sofrer golos.`;
+ if(L.includes("handicap"))return `Ganha se, depois de aplicado o handicap indicado ao resultado, a equipa indicada ficar à frente.`;
+ if(L.startsWith("Intervalo"))return `Decide-se pelo resultado ao intervalo, não pelo resultado final.`;
+ return `Ganha apenas se acontecer exatamente o que diz a seleção: ${L}. Confirmar a regra do mercado na casa antes de apostar.`;
+}
+function leituraJornadaHtml(analysedList){
+ if(!analysedList.length)return "";
+ const fmt=(v,d=2)=>v===null||v===undefined||!Number.isFinite(v)?"sem dados":Number(v).toFixed(d).replace(".",",");
+ const infos=analysedList.map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
+  const top=[...x.selections].filter(s=>s.foundation>=2&&s.prob>=.12&&s.odd>=1.35).sort((a,b)=>b.score-a.score)[0]||null;
+  return{x,m,hh,ah,hs,as,top}});
+ const topo=[],fundo=[],surpresa=[];
+ infos.forEach(({m,hh,ah,hs,as})=>{[[m.home,hh,hs],[m.away,ah,as]].forEach(([team,h,st])=>{
+   if(st&&st.rank<=4)topo.push(`${team} (${st.rank}.º, ${st.points} pts)`);
+   else if(h.ppg!==null&&h.ppg>=2)topo.push(`${team} (forma ${fmt(h.ppg)} pts/jogo)`);
+   if((st&&st.rank>=15)||(h.ppg!==null&&h.ppg<=0.8&&h.games>=3))fundo.push(`${team}${st?` (${st.rank}.º, ${st.points} pts)`:` (forma ${fmt(h.ppg)} pts/jogo)`}`);
+   if(st&&st.rank>=8&&h.ppg!==null&&h.ppg>=1.8)surpresa.push(`${team} (${st.rank}.º mas ${fmt(h.ppg)} pts/jogo recentes)`);
+   else if(/V{3,}/.test(h.streak||""))surpresa.push(`${team} (sequência ${h.streak})`);
+ })});
+ const uniq=a=>[...new Set(a)].slice(0,4);
+ const best=infos.filter(i=>i.top).sort((a,b)=>b.top.score-a.top.score).slice(0,5);
+ const pattern=(s,hh,ah)=>{
+   if(s.isDraw)return `Padrão ligado ao empate: perfil de golos ${fmt(hh.gf)}/${fmt(ah.gf)} marcados e ${fmt(hh.ga)}/${fmt(ah.ga)} sofridos por jogo; empate só é apontado pelo contexto dos dois lados, nunca pelo hábito isolado.`;
+   if(s.isStat)return `Padrão estatístico recente: valor esperado ${fmt(s.statExpected,1)} neste mercado, a partir de ataque/defesa e ritmo estimados; confirmar a linha na casa.`;
+   if(/Ambas marcam · Sim/.test(s.label))return `Padrão recente: ambas marcam em ${hh.btts===null?"sem dados":pct(hh.btts)} dos jogos recentes da casa e ${ah.btts===null?"sem dados":pct(ah.btts)} da visitante.`;
+   if(/Ambas marcam · Não|baliza a zero|vence sem sofrer/.test(s.label))return `Padrão recente: baliza a zero em ${hh.clean===null?"sem dados":pct(hh.clean)} (casa) e ${ah.clean===null?"sem dados":pct(ah.clean)} (visitante).`;
+   if(/Mais de .* golos/.test(s.label))return `Padrão recente: jogos com mais de 2,5 golos em ${hh.overs===null?"sem dados":pct(hh.overs)} (casa) e ${ah.overs===null?"sem dados":pct(ah.overs)} (visitante); golos esperados ${fmt(s.expectedHomeGoals)}–${fmt(s.expectedAwayGoals)}.`;
+   if(/Menos de .* golos/.test(s.label))return `Padrão recente de jogos fechados: golos esperados ${fmt(s.expectedHomeGoals)}–${fmt(s.expectedAwayGoals)} e defesas a sofrer ${fmt(hh.ga)}/${fmt(ah.ga)} por jogo.`;
+   if(s.isCorrectScore)return `Padrão de placar: golos esperados ${fmt(s.expectedHomeGoals)}–${fmt(s.expectedAwayGoals)}; placar escolhido pela distribuição da prestação, não pela odd.`;
+   return `Padrão recente: sequências ${hh.streak||"sem dados"} (casa) e ${ah.streak||"sem dados"} (visitante), forma ${fmt(hh.ppg)} vs ${fmt(ah.ppg)} pts/jogo.`;
+ };
+ const blocks=best.map(({m,hh,ah,hs,as,top:s})=>{
+   const alerts=s.flags&&s.flags.length?s.flags.map(f=>f.text).join("; "):"zero alertas relevantes detetados";
+   return `<details open><summary><strong>${esc(m.home)} x ${esc(m.away)}</strong> · ${esc(m.leagueLabel)} · ${fmtTime(m.kickoffAt)}</summary>
+   <p class="note"><strong>Contexto/forma:</strong> ${esc(m.home)} ${hs?hs.rank+".º · "+hs.points+" pts":"sem dados de classificação"}, ${fmt(hh.ppg)} pts/jogo recentes, sequência ${esc(hh.streak||"sem dados")}; ${esc(m.away)} ${as?as.rank+".º · "+as.points+" pts":"sem dados de classificação"}, ${fmt(ah.ppg)} pts/jogo recentes, sequência ${esc(ah.streak||"sem dados")}.</p>
+   <p class="note"><strong>Desfasamento ataque-defesa/qualidade:</strong> golos esperados JG ${fmt(s.expectedHomeGoals)}–${fmt(s.expectedAwayGoals)}; marca/sofre por jogo ${fmt(hh.gf)}/${fmt(hh.ga)} vs ${fmt(ah.gf)}/${fmt(ah.ga)}. Score contextual ${s.contextScore??"—"}/100, apoio ${s.contextSupport>=0?"+":""}${fmt(s.contextSupport)}.</p>
+   <p class="note"><strong>Padrão recente ligado ao mercado:</strong> ${esc(pattern(s,hh,ah))}</p>
+   <p class="note"><strong>Prognóstico JG:</strong> <strong>${esc(s.label)}</strong> — probabilidade ${pct(s.prob)}, confiança ${esc(s.confidence||"baixa")}, odd de referência ${odd(s.odd)} (não pontuou; favorito/odd baixa não é critério). Alertas: ${esc(alerts)}.</p>
+   <p class="note"><strong>Explicação da aposta:</strong> ${esc(explicacaoAposta(s,m))}</p></details>`}).join("");
+ return `<h3 style="margin-top:20px">Leitura da jornada — seleção reduzida pela causa, não pela odd</h3>
+ <p class="note"><strong>Topo:</strong> ${uniq(topo).join(" · ")||"sem dados suficientes nas fontes"}.<br><strong>Fundo:</strong> ${uniq(fundo).join(" · ")||"sem dados suficientes nas fontes"}.<br><strong>Surpresa/forma a subir:</strong> ${uniq(surpresa).join(" · ")||"nenhuma detetada com os dados disponíveis"}.</p>
+ <p class="note">Estrutura inspirada em leituras de jornada (contexto → desfasamento → padrão → prognóstico → explicação), com texto e dados próprios do JG Tips. Sem viés de favoritos: odd baixa não pontua e seleção a odd alta entra se o contexto apontar.</p>
+ ${best.length?blocks:"<p class=\"note\">Nenhum jogo analisado tem causa contextual suficiente para entrar na seleção reduzida. Não forçamos favoritos só pela odd baixa.</p>"}`;
+}
+
 async function analyseSelected(){try{
  const matches=allMatches.filter(m=>selectedGames.has(m.id)&&isPreMatchEligible(m)&&fairProbabilities(m));
  $("analysisIntro").textContent="A calcular automaticamente forma, objetivo, rotação, disponibilidade, descanso, mood, encaixe tático e tendência para empate...";
@@ -1104,7 +1173,7 @@ async function analyseSelected(){try{
  +sec("Cenários prováveis",`Monte Carlo 10.000: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)}. Cenário central pelos golos esperados ${sim.lh.toFixed(1).replace(".",",")}–${sim.la.toFixed(1).replace(".",",")}; cenário de empate ganha peso se o ritmo for baixo e o empate servir a ambos; cenário de goleada só com desequilíbrio ofensivo confirmado nos onzes.`)
  +sec("Riscos — o que pode correr mal",`${m._risk&&m._risk.notes.length?esc(m._risk.notes.join("; "))+". ":""}Rotação não confirmada, lesões tardias, expulsão, penálti e eficácia de finalização podem virar qualquer leitura. Confiança dos dados: <strong>${esc(m._risk?m._risk.confidence:"baixa")}</strong>${m._risk&&m._risk.confidence==="baixa"?" ⚠ dados fracos — tratar com cautela extra":""}. Dados em falta: ${missing.join(", ")}.`);
  return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${deep}${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?(isHockey?`Modelo JG vencedor casa/visitante: ${pct(mp[0])} / ${pct(mp[2])}`:`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`):"Modelo JG: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}.${sdb?` · TheSportsDB confirma o jogo (${esc(sdb.strLeague||"")}${sdb.intHomeScore!==null&&sdb.intHomeScore!==undefined&&sdb.intHomeScore!==""?`, resultado registado ${esc(sdb.intHomeScore)}-${esc(sdb.intAwayScore)}`:""})`:""}${xnews.length?` · Notícias BBC/Sky sobre as equipas: ${xnews.slice(0,2).map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.source)}: ${esc(a.headline)}</a>`).join(" · ")}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(m.home+" "+m.away+" convocatória lesões site oficial clube competição")}" target="_blank" rel="noopener">Confirmar convocatórias/lesões em fonte oficial</a></p>`})()}</details>`}).join("");
- $("topSelections").innerHTML=matches.length?`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado só como apoio de peso baixo (0,03): contexto/prestação decide, dinheiro/odds nunca decidem sozinhos.</p>`+table("Seleções mais fortes pelo contexto/prestação (odd alta pode ser apontada)",bestProb)+drawsHtml+table("Resultados corretos mais prováveis pela prestação das equipas (odds não definem)",correctScores)+table("Remates, remates à baliza e cantos pela prestação (odd estimada ≥1,35, a confirmar Betano/Betclic)",statSelections)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
+ $("topSelections").innerHTML=matches.length?leituraJornadaHtml(analysed)+`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado só como apoio de peso baixo (0,03): contexto/prestação decide, dinheiro/odds nunca decidem sozinhos.</p>`+table("Seleções mais fortes pelo contexto/prestação (odd alta pode ser apontada)",bestProb)+drawsHtml+table("Resultados corretos mais prováveis pela prestação das equipas (odds não definem)",correctScores)+table("Remates, remates à baliza e cantos pela prestação (odd estimada ≥1,35, a confirmar Betano/Betclic)",statSelections)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
  }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
  showTab("analysis");
 }
