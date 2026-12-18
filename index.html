@@ -127,7 +127,7 @@ summary{color:#175cd3}.pos{color:#067647}.tag{background:#f8f6f1}
 <section id="tab-multiples" class="hidden">
   <div class="card">
     <h2>5 múltiplas analisadas</h2>
-    <p>Análise própria, sem copiar tips: desempenho, para o que jogam, calendário, rotação, lesões/castigos, mood e encaixe. Ordenadas da mais segura para a mais agressiva. Sem limites mínimos/máximos de odd, sem repetir jogos dentro da múltipla nem entre múltiplas.</p>
+    <p>Análise própria, sem copiar tips: desempenho, para o que jogam, calendário, rotação, lesões/castigos, mood e encaixe. Ordenadas da mais segura para a mais agressiva. Sem limites mínimos/máximos de odd, sem repetir jogos dentro da múltipla nem entre múltiplas. <strong>NHL nunca entra na Segura</strong>: variância alta, guarda-redes titular por confirmar e favorito a ~1,50 não é certeza — no máximo 1 seleção NHL por outra múltipla e só com contexto forte.</p>
     <label>Tipo de múltiplas<select id="multipleMode"><option value="normal" selected>Normais fundamentadas</option><option value="includeCorrectScores">Incluir resultados corretos (máx. 2 por múltipla)</option><option value="onlyCorrectScores">Só resultados corretos</option><option value="onlyDraws">Só empates</option></select></label><p class="note">Resultados corretos são escolhidos pela prestação das equipas e por tudo o que influencia o resultado — forma, ataque/defesa, xG estimado, objetivo, rotação, lesões/castigos, calendário, casa/fora, mood e cruzamento de fontes. Em todos os mercados, contexto/prestação decide; odds e hábitos só apoio de peso baixo e nunca decidem sozinhos — odd alta (4–5+) pode ser apontada se o contexto apontar. Odd estimada a confirmar na casa. Mercados inspirados na estrutura Betano/Betclic, com probabilidades próprias do JG Tips.</p><div id="calibrationPanel"></div><div id="multiplesList"><p>Ainda não foram geradas.</p></div>
     <button class="primary" id="rebuildBtn" type="button">GERAR OUTRA COMBINAÇÃO</button>
   </div>
@@ -198,6 +198,11 @@ function fairProbabilities(m){
  return raw.map(x=>x/sum);
 }
 function hasOdds(m){return m.sport==="hockey"?Boolean(m.oddsHome&&m.oddsAway):Boolean(m.oddsHome&&m.oddsDraw&&m.oddsAway)}
+// Pré-jogo: a fonte pode manter "PRE" depois do apito inicial (ex.: jogo das 08:40
+// ainda "PRE" às 08:53). Excluir pelo relógio, não só por FT, com 5 min de
+// tolerância para relógios ligeiramente diferentes. O separador LIVE não usa isto.
+const PRE_MATCH_GRACE_MS=5*60e3;
+function isPreMatchEligible(m,now=Date.now()){const t=new Date(m&&m.kickoffAt).getTime();return Boolean(m)&&m.status!=="FT"&&Number.isFinite(t)&&t>=now-PRE_MATCH_GRACE_MS}
 function poissonPmf(lambda,k){let p=Math.exp(-lambda);for(let i=1;i<=k;i++)p*=lambda/i;return p}
 function scoreMatrix(lh,la){
  const rows=[];
@@ -236,14 +241,14 @@ function hockeyMarkets(m){
  const lh=clamp(totalLambda*(.5+(fair[0]-.5)*.62),1.1,5.2),la=clamp(totalLambda-lh,1.1,5.2);
  const matrix=scoreMatrix(lh,la);let normSum=0;matrix.forEach(r=>r.forEach(v=>normSum+=v));
  const sumWhere=fn=>{let x=0;matrix.forEach((row,h)=>row.forEach((prob,a)=>{if(fn(h,a))x+=prob}));return x/normSum};
- const mk=(market,label,prob,realOdd=null,foundation=2)=>({matchId:m.id,match:`${m.home} x ${m.away}`,league:m.leagueLabel,kickoff:m.kickoffAt,market,label,prob:clamp(prob,.01,.99),odd:realOdd||1/clamp(prob,.01,.99),real:Boolean(realOdd),fairOnly:false,edge:realOdd?prob*realOdd-1:-0.03,foundation,expectedHomeGoals:lh,expectedAwayGoals:la});
+ const mk=(market,label,prob,realOdd=null,foundation=1,side=null)=>({matchId:m.id,match:`${m.home} x ${m.away}`,league:m.leagueLabel,kickoff:m.kickoffAt,market,label,prob:clamp(prob,.01,.99),probRaw:clamp(prob,.01,.99),odd:realOdd||1/clamp(prob,.01,.99),real:Boolean(realOdd),fairOnly:false,edge:realOdd?prob*realOdd-1:-0.03,foundation,side,isHockey:true,sport:"hockey",expectedHomeGoals:lh,expectedAwayGoals:la});
  const list=[
-  mk("Vencedor (incl. OT/shootout)",`Vencedor · ${m.home} (incl. OT)`,fair[0],m.oddsHome),
-  mk("Vencedor (incl. OT/shootout)",`Vencedor · ${m.away} (incl. OT)`,fair[2],m.oddsAway)
+  mk("Vencedor (incl. OT/shootout)",`Vencedor · ${m.home} (incl. OT)`,fair[0],m.oddsHome,1,"home"),
+  mk("Vencedor (incl. OT/shootout)",`Vencedor · ${m.away} (incl. OT)`,fair[2],m.oddsAway,1,"away")
  ];
  const puckProb=(isHome,hcp)=>sumWhere((h,a)=>(isHome?h-a:a-h)+hcp>0);
  [[m.home,true,m.puckLineHome,m.oddsPuckHome],[m.away,false,m.puckLineAway,m.oddsPuckAway]].forEach(([team,isHome,realLine,realOdd])=>{
-   [-1.5,1.5].forEach(hcp=>list.push(mk("Puck line",`${team} puck line ${hcp>0?"+":""}${String(hcp).replace(".",",")}`,puckProb(isHome,hcp),realLine===hcp?realOdd:null)));
+   [-1.5,1.5].forEach(hcp=>list.push(mk("Puck line",`${team} puck line ${hcp>0?"+":""}${String(hcp).replace(".",",")}`,puckProb(isHome,hcp),realLine===hcp?realOdd:null,1,isHome?"home":"away")));
  });
  [5.5,6.5].forEach(l=>{
    list.push(mk("Total de golos",`Mais de ${String(l).replace(".",",")} golos`,sumWhere((h,a)=>h+a>l),l===line?m.oddsOver:null));
@@ -252,12 +257,37 @@ function hockeyMarkets(m){
  list.push(mk("Ambas marcam","Ambas marcam · Sim",sumWhere((h,a)=>h>0&&a>0),null,1));
  list.push(mk("Ambas marcam","Ambas marcam · Não",sumWhere((h,a)=>h===0||a===0),null,1));
  [[m.home,true],[m.away,false]].forEach(([team,isHome])=>[2.5,3.5].forEach(l=>{
-   list.push(mk("Golos da equipa",`${team} mais de ${String(l).replace(".",",")} golos`,sumWhere((h,a)=>(isHome?h:a)>l),null,1));
-   list.push(mk("Golos da equipa",`${team} menos de ${String(l).replace(".",",")} golos`,sumWhere((h,a)=>(isHome?h:a)<l),null,1));
+   list.push(mk("Golos da equipa",`${team} mais de ${String(l).replace(".",",")} golos`,sumWhere((h,a)=>(isHome?h:a)>l),null,1,isHome?"home":"away"));
+   list.push(mk("Golos da equipa",`${team} menos de ${String(l).replace(".",",")} golos`,sumWhere((h,a)=>(isHome?h:a)<l),null,1,isHome?"home":"away"));
  }));
  const factors=automaticFactors(m);
- const rationale=[...factors].filter(f=>f.weight>0).sort((a,b)=>Math.abs(b.value*b.weight)-Math.abs(a.value*a.weight)).slice(0,3).map(f=>`${f.name}: ${f.detail}`).join(" ");
- list.forEach(x=>{x.rationale=rationale;x.score=Math.log(Math.max(.01,x.prob))+x.foundation*.18});
+ const rationale="Critérios contextuais: "+[...factors].filter(f=>f.weight>0&&!/Moneyway|insider/i.test(f.name)).sort((a,b)=>Math.abs(b.value*b.weight)-Math.abs(a.value*a.weight)).slice(0,4).map(f=>`${f.name.toLowerCase()} (${Math.abs(f.value)<.4?"equilíbrio":f.value>0?"favorece a casa":"favorece o visitante"})`).join("; ")+". Odd baixa/favoritismo não pontuou nesta seleção.";
+ // NHL: variância alta e GR titular não confirmado na fonte. Favorito ~1,50
+ // nunca é "segura": probabilidade encolhida para 50% e com teto, confiança
+ // no máximo média, e só fundamento forte (foundation 2) entra nas múltiplas.
+ const risk=m._nhlRisk||{flagsHome:[],flagsAway:[],penaltyHome:.7,penaltyAway:.7,notes:["guarda-redes titular por confirmar na fonte"],confidence:"baixa",travelDiff:0};
+ const support=factors.filter(f=>f.weight>0&&!/Moneyway|insider/i.test(f.name)).reduce((a,f)=>a+f.value/5*f.weight,0);
+ const contextScore=Math.round(clamp(factors.filter(f=>f.weight>0).reduce((a,f)=>a+Math.abs(f.value)*f.weight,0)*20,0,100));
+ list.forEach(x=>{
+  const sideFlags=x.side==="home"?risk.flagsHome:x.side==="away"?risk.flagsAway:[...risk.flagsHome,...risk.flagsAway];
+  const sidePenalty=x.side==="home"?risk.penaltyHome:x.side==="away"?risk.penaltyAway:Math.max(risk.penaltyHome,risk.penaltyAway);
+  const sideSupport=x.side==="home"?support:x.side==="away"?-support:Math.abs(support);
+  const isWinner=x.market.startsWith("Vencedor");
+  // Calibração NHL: encolher para 50% (variância/OT/GR) e tetos duros.
+  if(isWinner)x.prob=clamp(.5+(x.probRaw-.5)*.72,.30,.68);
+  else if(x.market==="Puck line")x.prob=clamp(.5+(x.probRaw-.5)*.80,.24,.74);
+  else x.prob=clamp(.5+(x.probRaw-.5)*.78,.26,.68);
+  if(!x.real)x.odd=1/x.prob;
+  x.edge=x.real?x.prob*x.odd-1:-0.03;
+  x.contextScore=contextScore;x.confidence=risk.confidence;x.riskNotes=risk.notes;x.nhlFlags=sideFlags;x.nhlSideSupport=sideSupport;
+  const strongContext=contextScore>=45&&risk.confidence!=="baixa"&&!sideFlags.length&&sideSupport>=.28;
+  const strongTotal=contextScore>=45&&risk.confidence!=="baixa"&&!risk.flagsHome.length&&!risk.flagsAway.length;
+  x.foundation=(isWinner||x.market==="Puck line")?(strongContext?2:1):(x.market==="Total de golos"&&strongTotal?2:1);
+  x.nhlEligible=x.foundation>=2;
+  x.rationale=rationale+` ⚠ Risco NHL: variância alta (OT/shootout, um GR pode virar o jogo) — favorito a ~1,50 NÃO é seleção segura e NHL fica fora da múltipla Segura; probabilidade calibrada com teto ${isWinner?"68%":"74%"} e confiança no máximo média porque o guarda-redes titular não está confirmado na fonte${sideFlags.length?`; alertas desta seleção: ${sideFlags.join("; ")}`:"; sem back-to-back/viagem longa/ausência de GR detetados nesta seleção"}${x.foundation<2?"; contexto insuficiente para múltiplas normais (fica só na análise)":"; contexto forte o bastante para, no máximo, 1 NHL numa múltipla não-segura"}.`;
+  x.contextSupport=sideSupport;
+  x.score=x.foundation*.6+contextScore*.018+sideSupport*1.2-.38-sidePenalty*.10-(risk.confidence==="baixa"?.35:0); // só contexto: odd baixa/favorito não pontua
+ });
  return list;
 }
 function marketsFor(m){
@@ -381,8 +411,13 @@ function marketsFor(m){
  addStat("Mais cantos","Mais cantos · "+m.home,homeCorners/(homeCorners+awayCorners)*.92,homeCorners);
  addStat("Mais cantos","Mais cantos · "+m.away,awayCorners/(homeCorners+awayCorners)*.92,awayCorners);
  const factors=automaticFactors(m);
- const topFactors=[...factors].filter(f=>f.weight>0).sort((a,b)=>Math.abs(b.value*b.weight)-Math.abs(a.value*a.weight)).slice(0,3);
- const rationale=topFactors.map(f=>`${f.name}: ${f.detail}`).join(" ");
+ const ctxNamesAll=["Desempenho e forma","Para o que jogam / objetivo","Rotação provável","Lesões e suspensões","Mood interno / momento","Encaixe tático","Calendário e congestionamento","Ataque vs defesa","Desempenho casa/fora","Descanso e viagem"];
+ const supportHome=factors.filter(f=>ctxNamesAll.includes(f.name)).reduce((a,f)=>a+f.value/5*f.weight,0);
+ const criteriaText="Critérios contextuais: "+[...factors].filter(f=>ctxNamesAll.includes(f.name)).sort((a,b)=>Math.abs(b.value*b.weight)-Math.abs(a.value*a.weight)).slice(0,4).map(f=>{
+   const dir=Math.abs(f.value)<.4?"equilíbrio":f.value>0?"favorece a casa":"favorece o visitante";
+   const extra=["Rotação provável","Lesões e suspensões","Calendário e congestionamento","Descanso e viagem"].includes(f.name)?` — ${f.detail}`:"";
+   return `${f.name.toLowerCase()} (${dir})${extra}`}).join("; ")+". Odd baixa/favoritismo não pontuou nesta seleção; quem decide é prestação, objetivo, calendário, rotação/lesões, encaixe e mood.";
+ const rationale=criteriaText;
  const weakMarkets=["Par/ímpar","Total exato de golos","Intervalo/final","Marcar primeiro","Marcar último","Segunda parte","Foras de jogo","Faltas"];
  list.forEach(s=>{s.expectedHomeGoals=fit.lh;s.expectedAwayGoals=fit.la;s.rationale=rationale;
    s.isDraw=!s.isCorrectScore&&(s.market==="Possibilidade de empate"||(s.market==="1X2"&&s.label.startsWith("X ·")));
@@ -390,13 +425,30 @@ function marketsFor(m){
    if(s.isDraw&&m._drawContext)s.rationale="Empate — análise séria (nunca só pela odd): "+m._drawContext.detail+" "+m._drawContext.verdictDetail;
    if(s.isCorrectScore)s.rationale=s.csRationale;
    if(s.isStat)s.rationale=s.statRationale;
-   s.foundation=s.isCorrectScore?2:weakMarkets.includes(s.market)?0:s.isStat?(statDataOk?2:1):2;
    s.probRaw=s.prob;s.prob=clamp(.88*s.prob+.12*(s.isDraw?.26:s.isCorrectScore?.10:.50),.01,.92);if(!s.real)s.odd=1/s.prob;
-   const ctxNames=["Desempenho e forma","Para o que jogam / objetivo","Rotação provável","Lesões e suspensões","Mood interno / momento","Encaixe tático","Calendário e congestionamento","Ataque vs defesa","Desempenho casa/fora"];
-   s.contextScore=Math.round(clamp(factors.filter(f=>ctxNames.includes(f.name)).reduce((a,f)=>a+Math.abs(f.value)*f.weight,0)*22,0,100));
-   if(s.odd>=3.5&&!s.isDraw)s.rationale+=` Odd alta (${odd(s.odd)}) não exclui: contexto/prestação aponta esta seleção (score contextual do jogo ${s.contextScore}/100; modelo ${pct(s.prob)} vs mercado implícito ${pct(1/s.odd)}). O mercado pode subestimar objetivo, calendário, rotação, lesões/castigos, mood e encaixe — é esse contexto, não a odd nem hábitos/taxas isoladas, que decide.`;
+   s.contextScore=Math.round(clamp(factors.filter(f=>ctxNamesAll.includes(f.name)).reduce((a,f)=>a+Math.abs(f.value)*f.weight,0)*22,0,100));
+   // Apoio contextual direcional desta seleção (nunca odd/favoritismo):
+   const homeSel=s.label.startsWith("1 ·")||s.label.startsWith("1X")||s.label.startsWith("DNB 1")||(s.label.includes(m.home)&&!s.label.includes(m.away));
+   const awaySel=s.label.startsWith("2 ·")||s.label.startsWith("X2")||s.label.startsWith("DNB 2")||(s.label.includes(m.away)&&!s.label.includes(m.home));
+   let support=homeSel?supportHome:awaySel?-supportHome:0;
+   if(s.isDraw)support=(s.drawProb||.26)-.26;
+   else if(s.isCorrectScore)support=clamp((9-(s.csRank||8))*.05,-.2,.4)+(statDataOk?.15:-.15);
+   else if(s.isStat){const lineMatch=s.label.match(/de ([\d,]+)/);const line=lineMatch?parseFloat(lineMatch[1].replace(",",".")):null;
+     support=line!==null&&s.statExpected?clamp((/Mais de|mais de/.test(s.label)?(s.statExpected-line):(line-s.statExpected))/Math.max(1,s.statExpected),-.4,.4):(homeSel?supportHome:awaySel?-supportHome:0)}
+   else if(/Mais de .* golos/.test(s.label))support=clamp((fit.lh+fit.la-2.6)/3,-.4,.4);
+   else if(/Menos de .* golos/.test(s.label))support=clamp((2.6-(fit.lh+fit.la))/3,-.4,.4);
+   else if(s.label.includes("Ambas marcam · Sim"))support=clamp((Math.min(fit.lh,fit.la)-1)/2,-.4,.4);
+   else if(s.label.includes("Ambas marcam · Não"))support=clamp((1-Math.min(fit.lh,fit.la))/2,-.4,.4);
+   s.contextSupport=support;
+   // Fundação forte exige critérios contextuais escritos e apoio não contrário.
+   s.foundation=weakMarkets.includes(s.market)?0:s.isStat?(statDataOk&&s.contextScore>=20&&support>=-.05?2:1)
+     :s.isCorrectScore?(statDataOk&&s.contextScore>=20?2:1)
+     :s.isDraw?((s.drawProb||0)>=.30&&s.contextScore>=20?2:1)
+     :(s.contextScore>=25&&support>=-.05?2:1);
+   if(!s.isDraw&&!s.isCorrectScore&&!s.isStat)s.rationale=criteriaText+` Score contextual do jogo ${s.contextScore}/100, apoio contextual desta seleção ${support>=0?"+":""}${support.toFixed(2)}.`;
+   else s.rationale+=" Odd baixa/favoritismo não pontuou; critérios são prestação, objetivo, calendário, rotação/lesões, encaixe e mood.";
    s.confidence=m._risk?m._risk.confidence:"baixa";s.riskNotes=m._risk?m._risk.notes:[];
-   s.score=Math.log(Math.max(.01,s.prob))+s.foundation*.22+(s.contextScore||0)*.004-(s.isStat?.08:0)-(m._risk?m._risk.penalty:0)-(s.confidence==="baixa"?.35:0)+(s.isDraw&&s.drawProb?Math.max(0,(s.drawProb-.30))*2.5:0);});
+   s.score=s.foundation*.6+(s.contextScore||0)*.018+support*1.2-(s.isStat?.08:0)-(m._risk?m._risk.penalty:0)-(s.confidence==="baixa"?.35:0)+(s.isDraw&&s.drawProb?Math.max(0,(s.drawProb-.30))*2.5:0);}); // só contexto: probabilidade/odd baixa não pontuam
  return list;
 }
 
@@ -508,6 +560,7 @@ function goalieAbsences(team){
  if(!row)return 0;
  return (row.injuries||[]).filter(i=>{const pos=i.athlete?.position?.abbreviation||i.athlete?.position?.name||"";return /^g$|goalie|goaltender/i.test(pos)}).length;
 }
+const NHL_TZ={"Anaheim Ducks":-8,"Boston Bruins":-5,"Buffalo Sabres":-5,"Calgary Flames":-7,"Carolina Hurricanes":-5,"Chicago Blackhawks":-6,"Colorado Avalanche":-7,"Columbus Blue Jackets":-5,"Dallas Stars":-6,"Detroit Red Wings":-5,"Edmonton Oilers":-7,"Florida Panthers":-5,"Los Angeles Kings":-8,"Minnesota Wild":-6,"Montreal Canadiens":-5,"Nashville Predators":-6,"New Jersey Devils":-5,"New York Islanders":-5,"New York Rangers":-5,"Ottawa Senators":-5,"Philadelphia Flyers":-5,"Pittsburgh Penguins":-5,"San Jose Sharks":-8,"Seattle Kraken":-8,"St. Louis Blues":-6,"Tampa Bay Lightning":-5,"Toronto Maple Leafs":-5,"Utah Mammoth":-7,"Vancouver Canucks":-8,"Vegas Golden Knights":-8,"Washington Capitals":-5,"Winnipeg Jets":-6};
 function hockeyFactors(m){
  if(m._factors&&m._contextSignature===contextLoadedFor)return m._factors;
  const hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt);
@@ -521,8 +574,10 @@ function hockeyFactors(m){
  if(hs&&as){const pace=r=>r.games?r.points/(2*r.games):.5;objective=clamp((pace(hs)-pace(as))*7+(as.rank-hs.rank)*.18,-5,5);
    objectiveDetail=`${m.home}: ${hs.rank}.º da conferência, ${hs.points} pts · ${m.away}: ${as.rank}.º, ${as.points} pts. Luta por playoff/seed aumenta urgência.`}
  const b2b=hist=>hist.restDays!==null&&hist.restDays<1.35;
- const rest=clamp(((hh.restDays!==null&&ah.restDays!==null)?(hh.restDays-ah.restDays)*1.1:0)+(b2b(ah)?1.6:0)-(b2b(hh)?1.6:0)+.55,-5,5);
- const congestion=clamp((b2b(hh)?-2:0)+(b2b(ah)?2:0)+((hh.nextDays!==null&&hh.nextDays<1.35)?-.8:0)+((ah.nextDays!==null&&ah.nextDays<1.35)?.8:0),-5,5);
+ const tzHome=NHL_TZ[m.home],tzAway=NHL_TZ[m.away];
+ const travelDiff=(tzHome!==undefined&&tzAway!==undefined)?Math.abs(tzHome-tzAway):0;
+ const rest=clamp(((hh.restDays!==null&&ah.restDays!==null)?(hh.restDays-ah.restDays)*1.1:0)+(b2b(ah)?1.6:0)-(b2b(hh)?1.6:0)+travelDiff*.45+.35,-5,5);
+ const congestion=clamp((b2b(hh)?-2.2:0)+(b2b(ah)?2.2:0)+((hh.nextDays!==null&&hh.nextDays<1.35)?-1.2:0)+((ah.nextDays!==null&&ah.nextDays<1.35)?1.2:0),-5,5);
  const availability=(hi!==null&&ai!==null)?clamp((ai-hi)*.45+((ag||0)-(hg||0))*1.8,-2.5,2.5):0;
  const venue=(hHome&&aRoad)?clamp((hHome.ptsPct-aRoad.ptsPct)*7,-5,5):0;
  const attackDefense=(hs&&as&&hs.games&&as.games)?clamp((((hs.gf/hs.games)-(as.ga/as.games))-((as.gf/as.games)-(hs.ga/hs.games)))*1.5,-5,5)
@@ -537,18 +592,37 @@ function hockeyFactors(m){
  const insider=clamp((signal(homeNews)-signal(awayNews))*1.2,-5,5);
  const factors=[
   {name:"Moneyway (dinheiro matched)",value:0,weight:.03,confidence:"sem dados",detail:"Sem Moneyway de hóquei na fonte atual; fator neutro, sem inventar fluxo de dinheiro."},
-  {name:"Desempenho e forma",value:quality,weight:.30,confidence:hr&&ar?"média/alta":"baixa",detail:`Registo V-D-OTL ${m.homeRecord||"—"} vs ${m.awayRecord||"—"}; % de pontos ${hr?pct(hr.ptsPct):"—"} vs ${ar?pct(ar.ptsPct):"—"}.`},
-  {name:"Para o que jogam / objetivo",value:objective,weight:.30,confidence:hs&&as?"alta":"média",detail:objectiveDetail},
-  {name:"Rotação provável",value:congestion,weight:.18,confidence:"média",detail:`Back-to-back/rotação de guarda-redes: casa ${b2b(hh)?"jogou ontem (risco de rotação do GR)":"sem back-to-back"} · visitante ${b2b(ah)?"jogou ontem (risco de rotação do GR)":"sem back-to-back"}.`},
+  {name:"Desempenho e forma",value:quality,weight:.26,confidence:hr&&ar?"média":"baixa",detail:`Registo V-D-OTL ${m.homeRecord||"—"} vs ${m.awayRecord||"—"}; % de pontos ${hr?pct(hr.ptsPct):"—"} vs ${ar?pct(ar.ptsPct):"—"}.`},
+  {name:"Para o que jogam / objetivo",value:objective,weight:.22,confidence:hs&&as?"média":"baixa",detail:objectiveDetail},
+  {name:"Rotação provável",value:congestion,weight:.18,confidence:"média",detail:`Back-to-back/rotação de guarda-redes: casa ${b2b(hh)?"jogou ontem (rotação do GR provável)":"sem back-to-back"} · visitante ${b2b(ah)?"jogou ontem (rotação do GR provável)":"sem back-to-back"}; próximo jogo casa ${hh.nextDays===null?"—":hh.nextDays.toFixed(1)+"d"} · visitante ${ah.nextDays===null?"—":ah.nextDays.toFixed(1)+"d"} (jogo amanhã = risco de gerir/rodar GR hoje). Titular na baliza NÃO confirmado na fonte.`},
   {name:"Lesões e suspensões",value:availability,weight:.15,confidence:hi!==null&&ai!==null?"média":"sem dados",detail:hi!==null&&ai!==null?`Ausências registadas ESPN: casa ${hi} (guarda-redes: ${hg??"—"}) · visitante ${ai} (guarda-redes: ${ag??"—"}). Titular na baliza por confirmar.`:"Sem lesões fiáveis na fonte; fator neutro."},
-  {name:"Descanso e viagem",value:rest,weight:.05,confidence:hh.restDays!==null&&ah.restDays!==null?"média":"baixa",detail:`Descanso: casa ${hh.restDays===null?"—":hh.restDays.toFixed(1)+" dias"} · visitante ${ah.restDays===null?"—":ah.restDays.toFixed(1)+" dias"}; vantagem casa incluída.`},
+  {name:"Descanso e viagem",value:rest,weight:.10,confidence:hh.restDays!==null&&ah.restDays!==null?"média":"baixa",detail:`Descanso: casa ${hh.restDays===null?"—":hh.restDays.toFixed(1)+" dias"} · visitante ${ah.restDays===null?"—":ah.restDays.toFixed(1)+" dias"}; viagem/fuso do visitante: ${travelDiff?travelDiff+"h de diferença de fuso até ao pavilhão da casa":"sem viagem longa de fuso detetada"}; vantagem casa incluída mas sem a tratar como certeza NHL.`},
   {name:"Mood interno / momento",value:mood,weight:.10,confidence:hh.games?"média":"baixa",detail:`Sequência recente: casa ${hh.streak} · visitante ${ah.streak}.`},
-  {name:"Encaixe tático",value:attackDefense,weight:.12,confidence:hs&&as?"média":"baixa",detail:`Golos marcados/sofridos por jogo (classificação): casa ${hs&&hs.games?(hs.gf/hs.games).toFixed(2)+"/"+(hs.ga/hs.games).toFixed(2):"—"} · visitante ${as&&as.games?(as.gf/as.games).toFixed(2)+"/"+(as.ga/as.games).toFixed(2):"—"}.`},
-  {name:"Desempenho casa/fora",value:venue,weight:.12,confidence:hHome&&aRoad?"média/alta":"baixa",detail:`Casa em casa ${m.homeHomeRecord||"—"} · visitante fora ${m.awayRoadRecord||"—"}.`},
-  {name:"Ataque vs defesa",value:attackDefense,weight:.12,confidence:hs&&as?"média":"baixa",detail:"Ataque vs defesa pela média de golos marcados/sofridos da classificação ESPN."},
-  {name:"Calendário e congestionamento",value:congestion,weight:.10,confidence:"média",detail:`Descanso/próximo jogo: casa ${hh.restDays===null?"—":hh.restDays.toFixed(1)+"d"} / ${hh.nextDays===null?"—":hh.nextDays.toFixed(1)+"d"} · visitante ${ah.restDays===null?"—":ah.restDays.toFixed(1)+"d"} / ${ah.nextDays===null?"—":ah.nextDays.toFixed(1)+"d"}.`},
+  {name:"Encaixe tático",value:attackDefense,weight:.06,confidence:hs&&as?"média":"baixa",detail:`Golos marcados/sofridos por jogo (classificação): casa ${hs&&hs.games?(hs.gf/hs.games).toFixed(2)+"/"+(hs.ga/hs.games).toFixed(2):"—"} · visitante ${as&&as.games?(as.gf/as.games).toFixed(2)+"/"+(as.ga/as.games).toFixed(2):"—"}.`},
+  {name:"Desempenho casa/fora",value:venue,weight:.08,confidence:hHome&&aRoad?"média":"baixa",detail:`Casa em casa ${m.homeHomeRecord||"—"} · visitante fora ${m.awayRoadRecord||"—"}.`},
+  {name:"Ataque vs defesa",value:attackDefense,weight:.08,confidence:hs&&as?"média":"baixa",detail:"Ataque vs defesa pela média de golos marcados/sofridos da classificação ESPN."},
+  {name:"Calendário e congestionamento",value:congestion,weight:.05,confidence:"média",detail:`Descanso/próximo jogo: casa ${hh.restDays===null?"—":hh.restDays.toFixed(1)+"d"} / ${hh.nextDays===null?"—":hh.nextDays.toFixed(1)+"d"} · visitante ${ah.restDays===null?"—":ah.restDays.toFixed(1)+"d"} / ${ah.nextDays===null?"—":ah.nextDays.toFixed(1)+"d"}.`},
   {name:"Sinais insider / notícias públicas",value:insider,weight:.03,confidence:(homeNews.length||awayNews.length)?"baixa":"sem dados",detail:(homeNews.length||awayNews.length)?`Sinais públicos recentes (peso baixo): ${[...homeNews,...awayNews].slice(0,3).map(a=>a.source+": "+a.headline).join(" · ")}`:"Sem sinais públicos verificáveis nas notícias NHL; fator neutro."}
  ];
+ // Perfil de risco NHL por lado: o que antes faltava — seleções NHL entravam
+ // sem confiança/contexto/risco e o favorito ~1,50 caía na "Segura".
+ const flagsHome=[],flagsAway=[];let penaltyHome=.7,penaltyAway=.7; // base: GR por confirmar
+ if(b2b(hh)){flagsHome.push(`${m.home} em back-to-back (jogou ontem; rotação do guarda-redes provável)`);penaltyHome+=2.2}
+ if(b2b(ah)){flagsAway.push(`${m.away} em back-to-back (jogou ontem; rotação do guarda-redes provável)`);penaltyAway+=2.2}
+ if(hh.nextDays!==null&&hh.nextDays<1.35){flagsHome.push(`${m.home} joga outra vez amanhã (gestão/rotação do GR hoje)`);penaltyHome+=1.1}
+ if(ah.nextDays!==null&&ah.nextDays<1.35){flagsAway.push(`${m.away} joga outra vez amanhã (gestão/rotação do GR hoje)`);penaltyAway+=1.1}
+ if(travelDiff>=2){flagsAway.push(`${m.away} com viagem/fuso de ${travelDiff}h`);penaltyAway+=travelDiff>=3?1.8:1.1}
+ if(hg){flagsHome.push(`${m.home} com guarda-redes ausente registado (${hg})`);penaltyHome+=2}
+ if(ag){flagsAway.push(`${m.away} com guarda-redes ausente registado (${ag})`);penaltyAway+=2}
+ if(hi!==null&&hi>=4){flagsHome.push(`${m.home} com ${hi} ausências registadas`);penaltyHome+=1}
+ if(ai!==null&&ai>=4){flagsAway.push(`${m.away} com ${ai} ausências registadas`);penaltyAway+=1}
+ if(hh.restDays!==null&&ah.restDays!==null&&ah.restDays-hh.restDays>=1.5){flagsHome.push(`${m.home} com menos descanso (${hh.restDays.toFixed(1)}d vs ${ah.restDays.toFixed(1)}d)`);penaltyHome+=1}
+ if(hh.restDays!==null&&ah.restDays!==null&&hh.restDays-ah.restDays>=1.5){flagsAway.push(`${m.away} com menos descanso (${ah.restDays.toFixed(1)}d vs ${hh.restDays.toFixed(1)}d)`);penaltyAway+=1}
+ const dataPts=[hr,ar,hs,as,hh.games>=3?1:null,ah.games>=3?1:null,hi,ai].filter(x=>x!==null&&x!==undefined).length;
+ const nhlConfidence=(dataPts<4||hi===null||ai===null)?"baixa":"média"; // teto média: GR titular nunca confirmado na fonte
+ const riskNotes=["NHL: variância alta — favorito a ~1,50 não é seleção segura","guarda-redes titular por confirmar na fonte (confiança no máximo média)",...flagsHome,...flagsAway];
+ m._nhlRisk={flagsHome,flagsAway,penaltyHome,penaltyAway,notes:riskNotes,confidence:nhlConfidence,travelDiff,dataPts};
+ m._risk={penalty:.35+Math.max(penaltyHome,penaltyAway)*.12,notes:riskNotes,confidence:nhlConfidence,dataPts};
  m._factors=factors;m._contextSignature=contextLoadedFor;return factors;
 }
 function automaticFactors(m){
@@ -664,7 +738,7 @@ function automaticFactors(m){
   {name:"Perfil de golos / xG baixo",impact:lowScoring*.05,detail:goalAvg===null?"Sem dados recentes de golos; perfil neutro.":`Golos totais recentes por jogo (marcados+sofridos, média das duas): ${num(goalAvg)} — ${goalAvg<2.3?"perfil baixo, favorece 0-0/1-1":goalAvg>3?"perfil alto, empates tendem a ser 2-2 e menos prováveis":"perfil moderado"}. GF/GA: ${m.home} ${num(hh.gf)}/${num(hh.ga)} · ${m.away} ${num(ah.gf)}/${num(ah.ga)}.`},
   {name:"Defesas / baliza a zero",impact:0,detail:`Sofridos/jogo recentes: ${m.home} ${num(hh.ga)} · ${m.away} ${num(ah.ga)}; baliza a zero: ${hh.clean===null?"sem dados":pct(hh.clean)} vs ${ah.clean===null?"sem dados":pct(ah.clean)}; ambas marcam: ${hh.btts===null?"sem dados":pct(hh.btts)} vs ${ah.btts===null?"sem dados":pct(ah.btts)}. Defesas fortes e ataques curtos empurram para 0-0/1-1.`},
   {name:"Casa/fora",impact:0,detail:venueBalance===null?`Pontos/jogo recentes casa em casa ${num(hh.homePpg)} · visitante fora ${num(ah.awayPpg)} — amostra insuficiente para equilíbrio casa/fora.`:`Casa em casa ${num(hh.homePpg)} pts/jogo · visitante fora ${num(ah.awayPpg)} pts/jogo; equilíbrio casa/fora ${pct(venueBalance)}.`},
-  {name:"Calendário, descanso e rotação",impact:rotationBoth*.03+congestionBoth*.025,detail:`Descanso: ${num(hh.restDays,1)}d vs ${num(ah.restDays,1)}d; próximo jogo: ${num(hh.nextDays,1)}d vs ${num(ah.nextDays,1)}d; risco de rotação dos dois ${pct(rotationBoth)}, congestionamento ${pct(congestionBoth)}. Cansaço/rotação dos dois baixa ritmo e aumenta gestão — mas rotação só de um lado desequilibra.`},
+  {name:"Calendário, descanso e rotação",impact:rotationBoth*.03+congestionBoth*.025,detail:`Descanso: ${hh.restDays===null?"sem dados":num(hh.restDays,1)+"d"} vs ${ah.restDays===null?"sem dados":num(ah.restDays,1)+"d"}; próximo jogo: ${hh.nextDays===null?"sem dados":num(hh.nextDays,1)+"d"} vs ${ah.nextDays===null?"sem dados":num(ah.nextDays,1)+"d"}; risco de rotação dos dois ${pct(rotationBoth)}, congestionamento ${pct(congestionBoth)}. Cansaço/rotação dos dois baixa ritmo e aumenta gestão — mas rotação só de um lado desequilibra.`},
   {name:"Lesões e castigos",impact:absencesBoth*.025,detail:hi===null||ai===null?"Sem dados fiáveis de lesões/castigos na fonte — fator neutro, confirmar onzes.":`Ausências registadas: ${m.home} ${hi} · ${m.away} ${ai}. Ausências ofensivas dos dois favorecem empate baixo; ausência só defensiva de um lado penaliza.`},
   {name:"H2H empates (apoio, peso baixo)",impact:h2hImpact,detail:h2hMatches.length?`${h2hMatches.filter(x=>x.scoreH!==null&&x.scoreH===x.scoreA).length} empate(s) em ${h2hMatches.length} confronto(s) direto(s) recente(s) (${pct(h2hDraws)}): ${h2hMatches.map(x=>`${x.home} ${x.scoreH}-${x.scoreA} ${x.away}`).join(" · ")}.`:"Sem H2H recente na fonte — base neutra de 25%, peso baixo."},
   {name:"Gestão de risco / última jornada",impact:-(riskPenalty*.02),detail:riskNotes.length?`Alertas: ${riskNotes.join("; ")}. Em última jornada, quem precisa de vencer arrisca tarde e quem já está resolvido roda — o empate 'de gestão' só é forte quando o ponto serve mesmo aos dois.`:"Sem alertas de última jornada/apuramento resolvido detetados; gestão de risco normal."},
@@ -693,8 +767,11 @@ function automaticFactors(m){
 }
 function adjustedProbabilities(m){
  const base=fairProbabilities(m);if(!base)return null;
- if(m.sport==="hockey"){const factors=automaticFactors(m);let shift=0;factors.forEach(f=>shift+=f.value/5*f.weight);shift=clamp(shift*.35,-.20,.20);
-   const logits=[Math.log(Math.max(.001,base[0]))+shift,Math.log(Math.max(.001,base[2]))-shift];const exps=logits.map(Math.exp),sum=exps[0]+exps[1];return [exps[0]/sum,0,exps[1]/sum]}
+ if(m.sport==="hockey"){const factors=automaticFactors(m);let shift=0;factors.forEach(f=>shift+=f.value/5*f.weight);shift=clamp(shift*.26,-.12,.12);
+   // Variância NHL: encolher a referência para 50% antes do contexto e teto 70%.
+   const shrunk=.5+(base[0]-.5)*.82;
+   const logits=[Math.log(Math.max(.001,shrunk))+shift,Math.log(Math.max(.001,1-shrunk))-shift];const exps=logits.map(Math.exp),sum=exps[0]+exps[1];
+   const pHome=clamp(exps[0]/sum,.30,.70);return [pHome,0,1-pHome]}
  const factors=automaticFactors(m);
  let homeShift=0,drawShift=0;
  factors.forEach(f=>{if(f.name.startsWith("Hábito de empatar"))drawShift+=f.value/5*f.weight;else homeShift+=f.value/5*f.weight});
@@ -794,7 +871,7 @@ async function loadData(){try{
  });
  allMatches.sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt));
  selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);
- selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&hasOdds(m)).map(m=>m.id));
+ selectedGames=new Set(dayMatches().filter(m=>isPreMatchEligible(m)&&hasOdds(m)).map(m=>m.id));
  $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · ESPN: +${espnAdded} jogos de mais ligas · Moneyway: ${moneywayData.matches?.length||0} jogos · NHL: ${nhlAdded} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
  renderLeagues();renderGames();
 }catch(e){$("status").textContent="Erro a carregar: "+(e&&e.message?e.message:e)}
@@ -802,7 +879,7 @@ async function loadData(){try{
 function dayMatches(){
  const now=new Date(),start=new Date(now);start.setHours(0,0,0,0);
  const mode=$("day").value;
- if(mode==="next")return allMatches.filter(m=>new Date(m.kickoffAt)>=new Date(now.getTime()-3*3600e3)&&m.status!=="FT");
+ if(mode==="next")return allMatches.filter(m=>isPreMatchEligible(m,now.getTime()));
  const s=new Date(start);const offset=mode==="tomorrow"?1:mode==="day2"?2:0;s.setDate(s.getDate()+offset);
  const e=new Date(s);e.setDate(e.getDate()+1);
  return allMatches.filter(m=>{const d=new Date(m.kickoffAt);return d>=s&&d<e});
@@ -815,13 +892,13 @@ function renderLeagues(){
 }
 function syncSelectedGames(){
  dayMatches().forEach(m=>{
-   if(selectedLeagues.has(m.leagueLabel)&&m.status!=="FT"&&hasOdds(m))selectedGames.add(m.id);
-   if(!selectedLeagues.has(m.leagueLabel))selectedGames.delete(m.id);
+   if(selectedLeagues.has(m.leagueLabel)&&isPreMatchEligible(m)&&hasOdds(m))selectedGames.add(m.id);
+   if(!selectedLeagues.has(m.leagueLabel)||!isPreMatchEligible(m))selectedGames.delete(m.id);
  });
 }
 function visibleMatches(){
  const q=norm($("search").value);
- if(q)return allMatches.filter(m=>m.status!=="FT"&&norm(`${m.home} ${m.away} ${m.leagueLabel} ${m.league||""}`).includes(q)).slice(0,80);
+ if(q)return allMatches.filter(m=>isPreMatchEligible(m)&&norm(`${m.home} ${m.away} ${m.leagueLabel} ${m.league||""}`).includes(q)).slice(0,80);
  return dayMatches().filter(m=>selectedLeagues.has(m.leagueLabel));
 }
 function renderGames(){
@@ -838,7 +915,7 @@ function renderGames(){
     return `<article class="game">
       <div class="game-head"><div><div class="teams">${esc(m.home)} x ${esc(m.away)}</div>
       <div class="meta">${fmtTime(m.kickoffAt)} · ${esc(m.status||"")}${m.venue?" · "+esc(m.venue):""}</div></div>
-      <label class="pick"><input type="checkbox" data-game="${esc(m.id)}" ${selectedGames.has(m.id)?"checked":""} ${m.status==="FT"||!fair?"disabled":""}> Analisar</label></div>
+      <label class="pick"><input type="checkbox" data-game="${esc(m.id)}" ${selectedGames.has(m.id)&&isPreMatchEligible(m)?"checked":""} ${!isPreMatchEligible(m)||!fair?"disabled":""}> Analisar</label></div>
       <div class="odds">${m.sport==="hockey"?oddsBox("Casa (incl. OT)",m.oddsHome,fair?.[0])+oddsBox(m.totalLine?`Total ${String(m.totalLine).replace(".",",")}`:"Total",m.oddsOver,null)+oddsBox("Visitante (incl. OT)",m.oddsAway,fair?.[2]):oddsBox("1",m.oddsHome,fair?.[0])+oddsBox("X",m.oddsDraw,fair?.[1])+oddsBox("2",m.oddsAway,fair?.[2])}</div>
       ${markets.length?`<details><summary>Ver mercados e probabilidades</summary>
         <p class="note">${m.sport==="hockey"?"Golos esperados (modelo Poisson, incl. OT aprox.)":"Golos esperados pelo modelo"}: ${markets[0].expectedHomeGoals.toFixed(2)} – ${markets[0].expectedAwayGoals.toFixed(2)}. Odds estimadas devem ser confirmadas.</p>
@@ -859,7 +936,7 @@ function renderGames(){
 }
 
 async function analyseSelected(){try{
- const matches=allMatches.filter(m=>selectedGames.has(m.id)&&m.status!=="FT"&&fairProbabilities(m));
+ const matches=allMatches.filter(m=>selectedGames.has(m.id)&&isPreMatchEligible(m)&&fairProbabilities(m));
  $("analysisIntro").textContent="A calcular automaticamente forma, objetivo, rotação, disponibilidade, descanso, mood, encaixe tático e tendência para empate...";
  showTab("analysis");
  try{await Promise.race([loadContext(matches),new Promise(r=>setTimeout(r,8000))])}catch(e){}
@@ -894,7 +971,7 @@ async function analyseSelected(){try{
   ${row(m.sport==="hockey"?"Mais de 5,5 recentes":"Mais de 2,5 recentes",hh.overs===null?"—":pct(hh.overs),ah.overs===null?"—":pct(ah.overs))}
   ${row("Baliza a zero recentes",hh.clean===null?"—":pct(hh.clean),ah.clean===null?"—":pct(ah.clean))}
   ${row("Sequência",hh.streak,ah.streak)}
-  ${row("Descanso / próximo jogo",fmt(hh.restDays,1)+"d / "+fmt(hh.nextDays,1)+"d",fmt(ah.restDays,1)+"d / "+fmt(ah.nextDays,1)+"d")}
+  ${row("Descanso / próximo jogo",(hh.restDays===null?"—":fmt(hh.restDays,1)+"d")+" / "+(hh.nextDays===null?"—":fmt(hh.nextDays,1)+"d"),(ah.restDays===null?"—":fmt(ah.restDays,1)+"d")+" / "+(ah.nextDays===null?"—":fmt(ah.nextDays,1)+"d"))}
   </tbody></table><p class="note">Fatores: ${x.factors.filter(f=>f.weight>0).map(f=>esc(f.name)+" "+(f.value>0?"+":"")+f.value.toFixed(1)).join(" · ")}</p>${(()=>{const mwRaw=findMoneyway(m),mw=(mwRaw&&Array.isArray(mwRaw.shares)&&mwRaw.shares.length===3&&mwRaw.shares.every(v=>Number.isFinite(v)))?mwRaw:null,fair=fairProbabilities(m),isHockey=m.sport==="hockey",model=x.selections.filter(sel=>sel.market===(isHockey?"Vencedor (incl. OT/shootout)":"1X2"));const mp=isHockey?[model[0]?.prob??null,0,model[1]?.prob??null]:["1 · ","X · ","2 · "].map(prefix=>{const sel=model.find(z=>z.label.startsWith(prefix));return sel&&Number.isFinite(sel.prob)?sel.prob:null});
  const sdb=findSportsDb(m),xnews=extraNewsFor(m);
  const sources=[m.oddsProvider||"odds",m.fairProbabilities?"TipsAudit":"",mw?"Moneyway Betfair":"",hs||as?"classificação ESPN":"",hh.games||ah.games?"forma/histórico ESPN":"",sdb?"TheSportsDB":"",...[...new Set(xnews.map(a=>a.source))]].filter(Boolean);
@@ -905,7 +982,7 @@ async function analyseSelected(){try{
  const report=(team,hist,standing)=>{const pts=[];if(standing)pts.push(standing.rank+".º lugar, "+standing.points+" pontos");if(hist.ppg!==null)pts.push(hist.ppg.toFixed(2).replace(".",",")+" pts/jogo recentes");if(hist.gf!==null)pts.push(hist.gf.toFixed(2).replace(".",",")+" golos marcados/jogo");if(hist.ga!==null)pts.push(hist.ga.toFixed(2).replace(".",",")+" sofridos/jogo");if(hist.streak)pts.push("sequência "+hist.streak);return `<strong>Relatório ${esc(team)}:</strong> ${pts.join(" · ")||"dados insuficientes"}.`};
  const top=[...x.selections].filter(sel=>sel.foundation>0).sort((a,b)=>b.score-a.score)[0];
  const sim=(()=>{let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};const pois=l=>{let k=0,pr=Math.exp(-l),sum=pr,u=rnd();while(u>sum){k++;pr*=l/k;sum+=pr}return k};const lh=top?top.expectedHomeGoals||1.3:1.3,la=top?top.expectedAwayGoals||1.1:1.1;let hw=0,dr=0,aw=0,btts=0,htd=0,cb=0;for(let i=0;i<10000;i++){const h=pois(lh),a=pois(la),hh2=pois(lh/2.25),aa2=pois(la/2.25);if(h>a)hw++;else if(h===a)dr++;else aw++;if(h>0&&a>0)btts++;if(hh2===aa2)htd++;if((hh2<aa2&&h>a)||(aa2<hh2&&a>h))cb++}return{lh,la,hw:hw/10000,dr:dr/10000,aw:aw/10000,btts:btts/10000,htd:htd/10000,cb:cb/10000}})();
- const evaluation=isHockey?`<p class="note"><strong>Avaliação avançada (hóquei):</strong> golos esperados ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · Monte Carlo 10.000 jogos (tempo regulamentar Poisson): casa ${pct(sim.hw)} / empate ${pct(sim.dr)} (decide-se em OT/shootout) / visitante ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)}. Critérios: forma/% de pontos, objetivo playoff/seed, back-to-back e rotação de guarda-redes, lesões ESPN, casa/fora, ataque vs defesa e notícias públicas. Guarda-redes titular por confirmar pode mudar a leitura.</p>`:`<p class="note"><strong>Avaliação avançada:</strong> xG estimado ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · Monte Carlo 10.000 jogos: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)} · empate ao intervalo ${pct(sim.htd)} · virada ${pct(sim.cb)}. Critérios aplicados: xG/xGA e qualidade de oportunidades (proxy por golos/remates estimados), evolução 5 jogos, tática/encaixe, jogadores/ausências quando há dados, psicologia/objetivo, mercado/Moneyway vs probabilidade estimada e critérios específicos por mercado. Sem dados fiáveis de xG individual, minutos ou odds de abertura, esses pontos ficam neutros e não são inventados.</p>`;
+ const evaluation=isHockey?`<p class="note"><strong>Avaliação avançada (hóquei):</strong> golos esperados ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · Monte Carlo 10.000 jogos (tempo regulamentar Poisson): casa ${pct(sim.hw)} / empate ${pct(sim.dr)} (decide-se em OT/shootout) / visitante ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)}. Critérios: forma/% de pontos, objetivo playoff/seed, back-to-back e rotação de guarda-redes, viagem/fuso, lesões ESPN, casa/fora, ataque vs defesa e notícias públicas. ⚠ NHL tem variância alta: favorito a ~1,50 não é seleção segura, NHL fica fora da múltipla Segura, probabilidade do vencedor tem teto de 68% e confiança no máximo média porque o guarda-redes titular não está confirmado na fonte.</p>`:`<p class="note"><strong>Avaliação avançada:</strong> xG estimado ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · Monte Carlo 10.000 jogos: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)} · empate ao intervalo ${pct(sim.htd)} · virada ${pct(sim.cb)}. Critérios aplicados: xG/xGA e qualidade de oportunidades (proxy por golos/remates estimados), evolução 5 jogos, tática/encaixe, jogadores/ausências quando há dados, psicologia/objetivo, mercado/Moneyway vs probabilidade estimada e critérios específicos por mercado. Sem dados fiáveis de xG individual, minutos ou odds de abertura, esses pontos ficam neutros e não são inventados.</p>`;
  const conclusion=top?`<p class="note"><strong>Conclusão JG:</strong> seleção mais fundamentada: <strong>${esc(top.label)}</strong> (${pct(top.prob)}, odd ${odd(top.odd)}). Fundamento: ${esc(top.rationale||"desempenho e contexto")}.</p>`:"";
  const fd=n=>{const f=x.factors.find(f=>f.name===n);return f?esc(f.detail):"sem dados"};
  const hi2=injuryCount(leagueCode(m),m.home),ai2=injuryCount(leagueCode(m),m.away);
@@ -948,11 +1025,16 @@ async function buildMultiples(){try{
  if(!analysed.length||analysedDay!==$("day").value)await analyseSelected();
  const includeEstimated=$("includeEstimated").checked;
  const mode=$("multipleMode")?$("multipleMode").value:"normal";
+ const buildNow=Date.now();
  let pool=analysed.flatMap(x=>x.selections)
+   // Defesa extra: a análise pode ter sido feita antes do apito inicial e a
+   // múltipla só montada depois — nenhum jogo já começado (além da tolerância) entra.
+   .filter(s=>Number.isFinite(new Date(s.kickoff).getTime())&&new Date(s.kickoff).getTime()>=buildNow-PRE_MATCH_GRACE_MS)
    .filter(s=>{
-     if(s.isCorrectScore)return (mode==="includeCorrectScores"||mode==="onlyCorrectScores")&&includeEstimated&&s.prob>=.03&&s.prob<=.30; // sem teto de odd: placar pela prestação/contexto
+     if(s.isCorrectScore)return (mode==="includeCorrectScores"||mode==="onlyCorrectScores")&&includeEstimated&&s.foundation>=2&&s.prob>=.03&&s.prob<=.30; // sem teto de odd: placar pela prestação/contexto
      if(mode==="onlyCorrectScores")return false;
      if(s.isDraw)return s.odd>=1.35&&(mode!=="onlyDraws"?(s.drawProb!==null&&s.drawProb>=.32&&s.prob>=.28):(s.market==="Possibilidade de empate"&&s.drawProb>=.30&&s.prob>=.26)); // sem filtro de odd/EV: contexto forte entra mesmo a odd 4-5
+     if(s.isHockey)return mode!=="onlyDraws"&&s.nhlEligible&&s.foundation>=2&&s.confidence!=="baixa"&&(s.contextScore||0)>=45&&!(s.nhlFlags||[]).length&&s.prob<=.74&&s.odd>=1.35; // NHL: só contexto forte, sem alertas, teto de probabilidade — favorito ~1,50 não chega
      return mode!=="onlyDraws"&&s.foundation>=2&&s.confidence!=="baixa"&&(s.real||includeEstimated)&&s.prob<=(.85)&&s.odd>=1.35&&s.odd<=20&&(s.prob>=.16||((s.contextScore||0)>=65&&s.prob>=.12)); // odd alta pode entrar se contexto apontar; sem teto de odd nem gate de EV
    })
    .sort((a,b)=>b.score-a.score);
@@ -981,7 +1063,7 @@ async function buildMultiples(){try{
    {name:"4 · Empates quíntupla",min:250,max:800,legs:[5,5]},
    {name:"5 · Empates longshot",min:800,max:3000,legs:[5,6]}
  ]:[
-   {name:"1 · Segura",min:1,max:9999,legs:[2,3]},
+   {name:"1 · Segura (sem NHL)",min:1,max:9999,legs:[2,3]},
    {name:"2 · Equilibrada",min:1,max:9999,legs:[2,4]},
    {name:"3 · Valor",min:1,max:9999,legs:[3,4]},
    {name:"4 · Agressiva",min:1,max:9999,legs:[3,5]},
@@ -1002,16 +1084,16 @@ async function buildMultiples(){try{
    let best=null;
    // odd média por seleção necessária para esta faixa: ordenar só por probabilidade
    // enchia a múltipla de odds ~1,15 e esgotava as seleções antes da odd mínima.
-   const desiredOdd=mode==="onlyCorrectScores"?6+ti*.7:mode==="includeCorrectScores"?1.7+ti*.3:1.45+ti*.28;
+   // Sem odd desejada: favorito/odd baixa não influencia a escolha; só contexto.
    // Com muitos jogos (ex.: "Próximos jogos") 9000 tentativas por múltipla demoravam
    // mais de um minuto; menos tentativas chegam quando há muitas seleções por onde escolher.
    const iterations=pool.length>400?250:pool.length>200?600:1500;
    for(let iter=0;iter<iterations;iter++){
      const shuffled=[...pool];
-     shuffled.forEach(s=>{s._key=s.score*.35-Math.abs(Math.log(s.odd/desiredOdd))*1.2+rng()*(.12+variantLevel*.08)});
+     shuffled.forEach(s=>{s._key=s.score+rng()*(.12+variantLevel*.08)});
      shuffled.sort((a,b)=>b._key-a._key);
      const legs=[],matches=new Set(),leagues={};
-     let total=1,prob=1,csCount=0,statCount=0;
+     let total=1,prob=1,csCount=0,statCount=0,hockeyCount=0;
      if(mode==="includeCorrectScores"){
        const csPool=pool.filter(s=>s.isCorrectScore&&!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s)));
        if(csPool.length){const seedLeg=csPool[iter%csPool.length];legs.push(seedLeg);matches.add(seedLeg.matchId);matches.add(matchKey(seedLeg));leagues[seedLeg.league]=(leagues[seedLeg.league]||0)+1;total*=seedLeg.odd;prob*=seedLeg.prob;csCount=1}
@@ -1019,6 +1101,7 @@ async function buildMultiples(){try{
      for(const s of shuffled){
        if(s.isCorrectScore&&mode==="includeCorrectScores"&&csCount>=2)continue;
        if(s.isStat&&statCount>=2)continue;
+       if(s.isHockey&&(ti===0||hockeyCount>=1))continue; // NHL nunca na Segura; máx. 1 por outra múltipla
        const mkKey=matchKey(s);
        if(matches.has(s.matchId)||matches.has(mkKey)||usedMatchKeys.has(mkKey)||usedMatchKeys.has(s.matchId))continue;
        if((leagues[s.league]||0)>=4)continue;
@@ -1028,7 +1111,7 @@ async function buildMultiples(){try{
        const stillNeeded=target.legs[0]-legs.length-1;
        if(stillNeeded>0&&total*s.odd*Math.pow(poolMinOdd,stillNeeded)>target.max)continue;
        if(total*s.odd*Math.pow(poolMaxOdd,maxLegs-legs.length-1)<target.min)continue;
-       legs.push(s);if(s.isCorrectScore)csCount++;if(s.isStat)statCount++;matches.add(s.matchId);matches.add(mkKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+       legs.push(s);if(s.isCorrectScore)csCount++;if(s.isStat)statCount++;if(s.isHockey)hockeyCount++;matches.add(s.matchId);matches.add(mkKey);leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
        if(total>=target.min&&legs.length>=target.legs[0])break;
        if(legs.length>=maxLegs)break;
      }
@@ -1037,7 +1120,7 @@ async function buildMultiples(){try{
      const signature=legs.map(s=>s.matchId+s.label).sort().join("|");
      if(usedSignatures.has(signature))continue;
      const ev=total*prob;
-     const objective=Math.log(prob)+(.15+ti*.18)*Math.log(total)-(legs.filter(s=>!s.real).length*.015);
+     const objective=legs.reduce((a,s)=>a+s.score,0)-(legs.filter(s=>!s.real).length*.015); // objetivo contextual, não probabilidade/odd
      if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
    }
    if(best){usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s))});results.push(best)}
@@ -1058,7 +1141,7 @@ async function buildMaximum500(){try{
  showTab("multiples");
  $("maximumList").innerHTML="<p>A executar o protocolo MAXIMUM 500: a recolher jogos de vários dias, auditar seleções e eliminar as frágeis...</p>";
  const now=Date.now();
- const matches=allMatches.filter(m=>m.status!=="FT"&&new Date(m.kickoffAt).getTime()>=now-3*3600e3&&fairProbabilities(m)).sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt)).slice(0,140);
+ const matches=allMatches.filter(m=>isPreMatchEligible(m,now)&&fairProbabilities(m)).sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt)).slice(0,140);
  if(!matches.length){$("maximumList").innerHTML="<p><strong>Não existe combinação suficientemente fundamentada.</strong> Sem jogos futuros com odds nas fontes atuais.</p>";return}
  try{await Promise.race([loadContext(matches),new Promise(r=>setTimeout(r,8000))])}catch(e){}
  matches.forEach(m=>{m._factors=null});
@@ -1076,7 +1159,10 @@ async function buildMaximum500(){try{
      return reasons;
    }
    if(s.isCorrectScore)reasons.push("resultado correto fora da auditoria MAXIMUM 500 (probabilidade por placar demasiado baixa)");
+   if(s.isHockey&&(!s.nhlEligible||s.confidence==="baixa"||(s.contextScore||0)<45||(s.nhlFlags||[]).length))reasons.push("NHL sem contexto forte/sem alertas (variância alta, GR por confirmar; favorito ~1,50 não chega)");
    if(s.foundation<2)reasons.push("mercado sem fundamento forte (fraco/derivado)");
+   if(!s.isDraw&&(s.contextScore||0)<25)reasons.push("critérios contextuais insuficientes (odd baixa/favoritismo não conta)");
+   if(!s.isDraw&&(s.contextSupport??0)<-.05)reasons.push("contexto aponta contra esta seleção");
    if(s.prob<.28&&!((s.contextScore||0)>=65&&s.prob>=.20))reasons.push("probabilidade/contexto insuficientes para auditoria (contexto forte pode apontar odd alta, mas tem de o provar)");
    if(s.prob>.85)reasons.push("probabilidade demasiado alta para o risco/retorno exigido");
    if(s.odd<1.35)reasons.push("odd abaixo de 1,35 (filler sem valor)"); // sem teto de odd nem gate de EV: contexto decide
@@ -1087,24 +1173,25 @@ async function buildMaximum500(){try{
  all.forEach(s=>{
    const reasons=audit(s);s._auditReasons=reasons;
    if(reasons.length)return;
-   const score=Math.log(s.prob)+(s.contextScore||0)*.004;
+   const score=s.score; // contexto apenas
    const bucket=s.isDraw?approvedDrawByMatch:approvedByMatch;
    if(!bucket[s.matchId]||score>bucket[s.matchId]._auditScore){s._auditScore=score;bucket[s.matchId]=s}
  });
  const candidates=[...Object.values(approvedByMatch),...Object.values(approvedDrawByMatch)];
  const teamsOf=s=>String(s.match).split(" x ").map(x=>cleanTeamName(x));
  const tryBuild=(noise,maximiseOdd)=>{
-   const ordered=[...candidates].map(s=>({s,key:(maximiseOdd?Math.log(s.odd):Math.log(s.odd)/Math.max(.05,-Math.log(s.prob)))+rng()*noise})).sort((a,b)=>b.key-a.key).map(x=>x.s);
-   const legs=[],teams=new Set(),leagues={};let total=1,prob=1,drawLegs=0,statLegs=0;
+   const ordered=[...candidates].map(s=>({s,key:(maximiseOdd?Math.log(s.odd)*.5+s.score*.2:s.score)+rng()*noise})).sort((a,b)=>b.key-a.key).map(x=>x.s); // aprovadas pelo contexto; odd só monta o alvo 500
+   const legs=[],teams=new Set(),leagues={};let total=1,prob=1,drawLegs=0,statLegs=0,hockeyLegs=0;
    for(const s of ordered){
      if(legs.length>=14)break;
      if(s.isDraw&&drawLegs>=2)continue;
      if(s.isStat&&statLegs>=3)continue;
+     if(s.isHockey&&hockeyLegs>=2)continue;
      if(!maximiseOdd&&total>=500)break;
      const ts=teamsOf(s);
      if(ts.some(t=>teams.has(t)))continue;
      if((leagues[s.league]||0)>=3)continue;
-     legs.push(s);if(s.isDraw)drawLegs++;if(s.isStat)statLegs++;ts.forEach(t=>teams.add(t));leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
+     legs.push(s);if(s.isDraw)drawLegs++;if(s.isStat)statLegs++;if(s.isHockey)hockeyLegs++;ts.forEach(t=>teams.add(t));leagues[s.league]=(leagues[s.league]||0)+1;total*=s.odd;prob*=s.prob;
    }
    return{legs,total,prob};
  };
@@ -1130,7 +1217,7 @@ async function buildMaximum500(){try{
  const sensitivity=r=>r.legs.reduce((a,s)=>a*Math.max(.01,s.prob-.05),1);
  const failureHtml=r=>`<p class="note"><strong>Cenários de falha:</strong> probabilidade de pelo menos uma seleção falhar: ${pct(1-r.prob)}. Elos mais frágeis: ${weakest(r).map(s=>`${esc(s.label)} (${pct(s.prob)})`).join(" · ")}. Se cada probabilidade estiver sobrestimada em 5 pontos percentuais, a probabilidade conjunta cai para ${pct(sensitivity(r))}. Riscos adicionais: onzes/rotações por confirmar, lesões de última hora, odds estimadas diferentes na Betclic Portugal e mercados que podem não estar disponíveis nessa casa.</p>`;
  let html=`<p class="note"><strong>Âmbito real:</strong> futebol e hóquei no gelo (NHL) de vários dias nas fontes atuais (${matches.length} jogos analisados, ${all.length} seleções avaliadas, ${candidates.length} jogos com seleção aprovada). Basquetebol e ténis não são trazidos pelas fontes atuais — não foram inventados. <strong>Fontes citadas:</strong> ${sources.join(" · ")}. Odds marcadas estimadas/justas devem ser confirmadas na Betclic Portugal; não há verificação Betclic ao vivo.</p>
- <p class="note"><strong>Auditoria crítica:</strong> contexto/prestação decide em todos os mercados (odds e hábitos/taxas isoladas só apoio de peso baixo, nunca decidem sozinhos); só fundamento forte, probabilidade ≥28% (ou ≥20% com score contextual ≥65), sem teto de odd nem gate de EV — seleção a odd 4–5+ entra se objetivo, calendário, rotação, lesões, mood e encaixe apontarem, com fundamento explícito; empates com contextual ≥32%, sem filtro de odd, no máximo 2; uma seleção por jogo, nenhuma equipa repetida (correlação), máximo 3 seleções por liga e 14 seleções. Qualidade não é sacrificada para atingir a odd.</p>`;
+ <p class="note"><strong>Auditoria crítica:</strong> contexto/prestação decide em todos os mercados (odds e hábitos/taxas isoladas só apoio de peso baixo, nunca decidem sozinhos); só fundamento forte, probabilidade ≥28% (ou ≥20% com score contextual ≥65), sem teto de odd nem gate de EV — seleção a odd 4–5+ entra se objetivo, calendário, rotação, lesões, mood e encaixe apontarem, com fundamento explícito; empates com contextual ≥32%, sem filtro de odd, no máximo 2; NHL só com contexto forte e sem alertas (B2B/viagem/GR/lesões), no máximo 2 e nunca tratada como segura; uma seleção por jogo, nenhuma equipa repetida (correlação), máximo 3 seleções por liga e 14 seleções. Qualidade não é sacrificada para atingir a odd.</p>`;
  if(best){
    html+=comboHtml(best,"MAXIMUM 500 · múltipla extra aprovada");
    html+=`<p class="note"><strong>Correlação:</strong> sem repetir jogo nem equipa entre seleções; ligas repetidas no máximo 3 vezes. Probabilidade conjunta calculada como produto das probabilidades estimadas, assumindo independência após estes bloqueios.</p>`+failureHtml(best);
@@ -1232,15 +1319,17 @@ function liveMarkets(g){
  const matrix=scoreMatrix(rh,ra);let normSum=0;matrix.forEach(r=>r.forEach(v=>normSum+=v));
  const sumWhere=fn=>{let x=0;matrix.forEach((row,h)=>row.forEach((p,a)=>{if(fn(h,a))x+=p}));return x/normSum};
  const state=`${g.clockLabel} · ${g.home} ${g.scoreH}-${g.scoreA} ${g.away}`;
- const fundamento=`${state}; restam ~${Math.round(g.remaining)} min; golos esperados no resto ${rh.toFixed(2).replace(".",",")}–${ra.toFixed(2).replace(".",",")} (Poisson, ${ctx.confidence}: pré-jogo ${pct(fair[0])}/${g.sport==="hockey"?"—":pct(fair[1])}/${pct(fair[2])})${diff!==0?"; ajuste de estado: quem perde ataca mais, quem ganha gere":""}. Expulsões não vêm na fonte live. Estado/contexto decide; odd estimada é só referência e odd alta não exclui se o desenrolar apontar.`;
+ const fundamento=`${state};${g.sport==="hockey"?" ⚠ Risco NHL live: variância alta e um guarda-redes pode virar o jogo — favorito live não é certeza, máx. 1 NHL na múltipla live;":""} restam ~${Math.round(g.remaining)} min; golos esperados no resto ${rh.toFixed(2).replace(".",",")}–${ra.toFixed(2).replace(".",",")} (Poisson, ${ctx.confidence}: pré-jogo ${pct(fair[0])}/${g.sport==="hockey"?"—":pct(fair[1])}/${pct(fair[2])})${diff!==0?"; ajuste de estado: quem perde ataca mais, quem ganha gere":""}. Expulsões não vêm na fonte live. Estado/contexto decide; odd estimada é só referência e odd alta não exclui se o desenrolar apontar.`;
  const mk=(market,label,prob)=>({matchId:g.id,match:`${g.home} x ${g.away}`,league:g.leagueLabel,market,label,
-  prob:clamp(prob,.01,.99),odd:1/clamp(prob,.01,.99),state,fundamento,confidence:ctx.confidence,known:ctx.known,minute:g.minute,remaining:g.remaining,sport:g.sport});
+  prob:clamp(prob,.01,.99),odd:1/clamp(prob,.01,.99),state,fundamento,confidence:ctx.confidence,known:ctx.known,minute:g.minute,remaining:g.remaining,sport:g.sport,
+  stateScore:(ctx.known?1:0)+Math.abs(g.scoreH-g.scoreA)*.4+clamp(g.remaining/60,0,1)*.3}); // estado/contexto, não odd baixa
  const list=[];
  const finalH=sumWhere((h,a)=>g.scoreH+h>g.scoreA+a),finalD=sumWhere((h,a)=>g.scoreH+h===g.scoreA+a),finalA=sumWhere((h,a)=>g.scoreH+h<g.scoreA+a);
  if(g.sport==="hockey"){
   const otShare=rh/(rh+ra);
-  list.push(mk("Vencedor live (incl. OT)",`Vencedor · ${g.home} (incl. OT)`,finalH+finalD*otShare));
-  list.push(mk("Vencedor live (incl. OT)",`Vencedor · ${g.away} (incl. OT)`,finalA+finalD*(1-otShare)));
+  const shrinkLive=p=>g.remaining>10?clamp(.5+(p-.5)*.82,.22,.78):p;
+  list.push(mk("Vencedor live (incl. OT)",`Vencedor · ${g.home} (incl. OT)`,shrinkLive(finalH+finalD*otShare)));
+  list.push(mk("Vencedor live (incl. OT)",`Vencedor · ${g.away} (incl. OT)`,shrinkLive(finalA+finalD*(1-otShare))));
  }else{
   list.push(mk("Resultado final live",`Resultado final · ${g.home}`,finalH));
   list.push(mk("Resultado final live","Resultado final · Empate",finalD));
@@ -1285,16 +1374,16 @@ async function refreshLive(){
    return;
   }
   $("liveList").innerHTML=analysedLive.map(({g,markets})=>{
-   const top=[...markets].sort((a,b)=>b.prob-a.prob).slice(0,5);
+   const top=[...markets].sort((a,b)=>b.stateScore-a.stateScore).slice(0,5);
    return `<div class="card"><h3>🔴 ${esc(g.home)} ${g.scoreH}-${g.scoreA} ${esc(g.away)} <small>· ${esc(g.clockLabel)} · ${esc(g.leagueLabel)} · fonte ${esc(g.source)}</small></h3>
    <table><thead><tr><th>Mercado live</th><th>Seleção</th><th>Prob. modelo</th><th>Odd estimada*</th></tr></thead><tbody>
    ${top.map(s=>`<tr><td>${esc(s.market)}</td><td>${esc(s.label)}</td><td>${pct(s.prob)}</td><td>${odd(s.odd)}</td></tr>`).join("")}
    </tbody></table><p class="note">${esc(top[0].fundamento)} *Odd estimada pelo modelo — confirma a odd live na casa.</p>${liveWatchLinks(g)}</div>`;
   }).join("");
-  const bestPerGame=analysedLive.map(({markets})=>markets.filter(liveEligible).sort((a,b)=>b.prob-a.prob)[0]).filter(Boolean)
-   .sort((a,b)=>b.prob-a.prob);
-  const legs=[];let joint=1;
-  for(const s of bestPerGame){if(legs.length>=4)break;if(legs.length>=2&&joint*s.prob<0.07)break;legs.push(s);joint*=s.prob}
+  const bestPerGame=analysedLive.map(({markets})=>markets.filter(liveEligible).sort((a,b)=>b.stateScore-a.stateScore)[0]).filter(Boolean)
+   .sort((a,b)=>b.stateScore-a.stateScore);
+  const legs=[];let joint=1,liveHockey=0;
+  for(const s of bestPerGame){if(legs.length>=4)break;if(s.sport==="hockey"&&liveHockey>=1)continue;if(legs.length>=2&&joint*s.prob<0.07)break;legs.push(s);if(s.sport==="hockey")liveHockey++;joint*=s.prob}
   if(legs.length<2){
    $("liveMultiple").innerHTML=`<p><strong>Sem múltipla live fundamentada agora:</strong> só ${legs.length} seleção(ões) live passa(m) nos critérios (contexto pré-jogo conhecido, probabilidade 25–80% pelo estado/contexto live, odd estimada ≥1,35 sem teto, pelo menos 8 minutos restantes). Não forço — espera por mais jogos live ou pelo próximo lance.</p>`;
    return;
@@ -1317,7 +1406,7 @@ $("liveAuto").onchange=()=>{if($("liveAuto").checked)startLive()};
 $("day").onchange=()=>{
  analysed=[];analysedDay="";
  selectedLeagues=new Set([...popularLeagues,...dayMatches().map(m=>m.leagueLabel)]);
- selectedGames=new Set(dayMatches().filter(m=>m.status!=="FT"&&hasOdds(m)).map(m=>m.id));
+ selectedGames=new Set(dayMatches().filter(m=>isPreMatchEligible(m)&&hasOdds(m)).map(m=>m.id));
  renderLeagues();renderGames();
 };
 $("search").oninput=renderGames;
