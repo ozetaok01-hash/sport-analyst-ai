@@ -15,7 +15,8 @@ App web simples, em português, para analisar os jogos do dia e montar múltipla
 
 ## Dados e mercados
 
-- Jogos e odds 1X2 reais: API pública da AsianScore.
+- Odds 1X2 reais da Betclic PT (endpoint público do site, sem chave/login; o Flashscore não tem API pública e não é copiado — a Betclic é uma das casas que ele mostra), rotuladas por jogo.
+- Jogos e odds 1X2 de fallback: API pública da AsianScore e ESPN/DraftKings, rotulados pela fonte.
 - Jogos adicionais e probabilidades/odds justas sem margem: TipsAudit, com atribuição visível.
 - Mercados derivados pelo modelo Poisson de golos esperados:
   - dupla hipótese;
