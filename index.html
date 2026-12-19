@@ -1309,7 +1309,12 @@ function leituraJornadaHtml(analysedList){
 }
 
 async function analyseSelected(){try{
- const matches=allMatches.filter(m=>selectedGames.has(m.id)&&isPreMatchEligible(m)&&fairProbabilities(m));
+ let matches=allMatches.filter(m=>selectedGames.has(m.id)&&isPreMatchEligible(m)&&fairProbabilities(m));
+ if(matches.length<10){ // seleção vazia (ex.: mudou de dia antes de carregar) nunca pode dar zero múltiplas
+   selectedLeagues=new Set(popularLeagues);syncSelectedGames();
+   matches=allMatches.filter(m=>selectedGames.has(m.id)&&isPreMatchEligible(m)&&fairProbabilities(m));
+ }
+ matches=matches.sort((a,b)=>((popularLeagues.includes(b.leagueLabel)?1:0)-(popularLeagues.includes(a.leagueLabel)?1:0))||new Date(a.kickoffAt)-new Date(b.kickoffAt)).slice(0,210); // teto de performance no iPhone; ligas populares primeiro, depois mais próximos
  $("analysisIntro").textContent="A calcular automaticamente forma, objetivo, rotação, disponibilidade, descanso, mood, encaixe tático e tendência para empate...";
  showTab("analysis");
  try{await Promise.race([loadContext(matches),new Promise(r=>setTimeout(r,15000))])}catch(e){}
@@ -1331,7 +1336,7 @@ async function analyseSelected(){try{
  const correctScores=[...all].filter(s=>s.isCorrectScore).sort((a,b)=>b.prob-a.prob);
  const statSelections=[...all].filter(s=>s.isStat&&s.foundation>=2&&s.prob>=.18&&s.prob<=.85).sort((a,b)=>b.score-a.score);
  const moneywayGames=matches.filter(m=>findMoneyway(m)).length;
- const statsHtml="<h3 style=\"margin-top:20px\">Estatísticas das análises escolhidas</h3>"+analysed.slice(0,80).map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
+ const statsHtml="<h3 style=\"margin-top:20px\">Estatísticas das análises escolhidas</h3>"+analysed.slice(0,35).map(x=>{const m=x.match,hh=teamHistory(m.home,m.kickoffAt),ah=teamHistory(m.away,m.kickoffAt),hs=findStanding(leagueCode(m),m.home),as=findStanding(leagueCode(m),m.away);
   const row=(label,h,a)=>`<tr><td>${label}</td><td>${h}</td><td>${a}</td></tr>`;
   const fmt=(v,d=2)=>v===null||v===undefined?"—":Number(v).toFixed(d).replace(".",",");
   return `<details open><summary><strong>${esc(m.home)} x ${esc(m.away)}</strong> · ${esc(m.leagueLabel)}</summary><table><thead><tr><th>Estatística</th><th>${esc(m.home)}</th><th>${esc(m.away)}</th></tr></thead><tbody>
@@ -1424,7 +1429,7 @@ async function buildMultiples(){try{
    // as múltiplas de odd alta precisavam de tantas seleções que esgotavam os jogos
    // disponíveis e a última múltipla ficava por montar.
    const byQ=[...list].sort((a,b)=>(b.quality??b.score)-(a.quality??a.score));
-   const keep=new Set([...byQ.slice(0,6),...byQ.filter(s=>s.real).slice(0,4),...list.filter(s=>s.isDraw).slice(0,1),...list.filter(s=>s.isCorrectScore).slice(0,2),...byQ.filter(s=>s.isStat).slice(0,2)]);
+   const keep=new Set([...byQ.slice(0,4),...byQ.filter(s=>s.real).slice(0,3),...list.filter(s=>s.isDraw).slice(0,1),...list.filter(s=>s.isCorrectScore).slice(0,2),...byQ.filter(s=>s.isStat).slice(0,1)]);
    return [...keep];
  });
  // Categoria = risco real (probabilidade conjunta + contexto/confiança), NUNCA
@@ -1458,7 +1463,7 @@ async function buildMultiples(){try{
    // Sem odd desejada: favorito/odd baixa não influencia a escolha; só contexto.
    // Com muitos jogos (ex.: "Próximos jogos") 9000 tentativas por múltipla demoravam
    // mais de um minuto; menos tentativas chegam quando há muitas seleções por onde escolher.
-   const iterations=pool.length>400?250:pool.length>200?600:1500;
+   const iterations=pool.length>400?120:pool.length>200?350:900;
    for(let iter=0;iter<iterations;iter++){
      const shuffled=[...pool];
      shuffled.forEach(s=>{s._key=s.score+rng()*(.12+variantLevel*.08)});
@@ -1510,7 +1515,44 @@ async function buildMultiples(){try{
    }
    if(best){prevProb=best.prob;usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s))});results.push(best)}
  }
- results.sort((a,b)=>b.prob-a.prob);
+ // Fallback escalonado VISÍVEL: limiares estritos nunca podem dar zero/menos de
+ // 5 múltiplas havendo jogos. Relaxa só o necessário, por níveis, mantendo
+ // mercados sólidos (sem estatísticos/frágeis até ao último nível), sem repetir
+ // jogos e odd >=1,15 sempre. Cada múltipla de fallback vem assinalada.
+ let fallbackTier=0;
+ if(results.length<5&&(mode==="normal"||mode==="includeCorrectScores")){
+   const allSels=analysed.flatMap(x=>x.selections).filter(s=>Number.isFinite(s.odd)&&s.odd>=MIN_MULTIPLE_ODD&&new Date(s.kickoff).getTime()>=buildNow-PRE_MATCH_GRACE_MS&&!s.isCorrectScore&&!s.isDraw);
+   const tiers=[
+     s=>s.foundation>=2&&!s.isStat&&!s.fragile&&!(s.severeAlerts||0)&&s.prob>=.40&&s.prob<=.85,
+     s=>s.foundation>=2&&!s.isStat&&!s.fragile&&s.prob>=.32&&s.prob<=.85,
+     s=>s.foundation>=1&&!s.isStat&&!s.fragile&&s.prob>=.32&&s.prob<=.85&&(s.contextScore||0)>=35&&(s.contextSupport||0)>=.12,
+     s=>s.foundation>=1&&s.prob>=.28&&s.prob<=.88
+   ];
+   for(let t=0;t<tiers.length&&results.length<5;t++){
+     const cand=allSels.filter(tiers[t]).filter(s=>!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s)))
+       .sort((a,b)=>((b.quality??b.score)+b.prob)-((a.quality??a.score)+a.prob));
+     const seen=new Set(),uniq=[];
+     for(const s of cand){const k=matchKey(s);if(seen.has(k)||seen.has(s.matchId))continue;seen.add(k);seen.add(s.matchId);uniq.push(s)}
+     while(results.length<5&&uniq.length>=2){
+       // Fallback completa os perfis em falta (risco maior), não compete com a
+       // Segura estrita: pares apontados a probabilidade conjunta descendente.
+       const lastProb=results.length?Math.min(...results.map(r=>r.prob)):.35;
+       const desired=Math.min(.28,lastProb*.65);
+       let bi=0,bj=1,bs=Infinity;
+       for(let i=0;i<Math.min(uniq.length,40);i++)for(let j=i+1;j<Math.min(uniq.length,40);j++){
+         const p=uniq[i].prob*uniq[j].prob,sc=Math.abs(p-desired)-((uniq[i].quality??0)+(uniq[j].quality??0))*.01;
+         if(sc<bs){bs=sc;bi=i;bj=j}
+       }
+       const legs=[uniq[bi],uniq[bj]];uniq.splice(bj,1);uniq.splice(bi,1);
+       const prob=legs.reduce((a,s)=>a*s.prob,1),total=legs.reduce((a,s)=>a*s.odd,1);
+       legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s))});
+       results.push({target:{name:"fallback"},legs,total,prob,ev:total*prob,objective:0,signature:legs.map(s=>s.matchId+s.label).join("|"),fallbackTier:t+1});
+       fallbackTier=Math.max(fallbackTier,t+1);
+     }
+   }
+ }
+ results.sort((a,b)=>((a.fallbackTier?1:0)-(b.fallbackTier?1:0))||b.prob-a.prob); // estritas primeiro; fallback completa, não lidera
+ window.__jgLastMultiples=results;
  // Classificar DEPOIS de montar, pelo risco real: probabilidade conjunta,
  // contexto médio e confiança — nunca pela contagem de seleções.
  const riskLabel=r=>{const avgCtx=r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length;const confOk=r.legs.every(s=>s.confidence!=="baixa");
@@ -1523,7 +1565,7 @@ async function buildMultiples(){try{
  else results.forEach((r,i)=>r.target={...r.target,name:`${i+1} · ${mode==="onlyDraws"?"Empates":mode==="onlyCorrectScoresNHL"?"Resultados corretos NHL":"Resultados corretos"} · ${riskLabel(r)}`});
  $("multiplesList").innerHTML=results.length?results.map(r=>`
   <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
-  <p class="note">${r.legs.length} seleções · probabilidade conjunta ${pct(r.prob)} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1: €${r.ev.toFixed(2)} · perna mais fraca: ${esc([...r.legs].sort((a,b)=>a.prob-b.prob)[0].label)} (${pct(Math.min(...r.legs.map(s=>s.prob)))}) · risco de pelo menos uma falhar: ${pct(1-r.prob)}</p></div>
+  <p class="note">${r.fallbackTier?`<strong>Fallback nível ${r.fallbackTier}</strong> (limiares relaxados só o necessário para completar as 5; mercados sólidos, sem repetir jogos) · `:""}${r.legs.length} seleções · probabilidade conjunta ${pct(r.prob)} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1: €${r.ev.toFixed(2)} · perna mais fraca: ${esc([...r.legs].sort((a,b)=>a.prob-b.prob)[0].label)} (${pct(Math.min(...r.legs.map(s=>s.prob)))}) · risco de pelo menos uma falhar: ${pct(1-r.prob)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">${esc(shortRationale(s))}</span>${legDetails(s)}</div>
   <div style="text-align:right"><strong>${odd(s.odd)}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}${s.marketProb?` · mercado sem margem ${pct(s.marketProb)}`:""}</span></div></div>`).join("")}
