@@ -200,6 +200,61 @@ function americanToDecimal(v){const n=Number(String(v).replace("+",""));if(!n||N
 
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function norm(x){return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+// --- Identidade canónica de equipas entre fontes ---
+// As fontes escrevem a mesma equipa de formas diferentes: AsianScore usa nomes
+// curtos ("Man City", "Spurs", "QPR", "Hull", "Racing"), a ESPN nomes completos
+// ("Manchester City", "Tottenham Hotspur", "Queens Park Rangers", "Hull City",
+// "Racing Santander") e a Betclic PT nomes em português ("Manchester City",
+// "Tottenham", "Sevilha", "Racing Santander"). A regra antiga (partilhar um
+// token com >=4 letras, removendo "city"/"united") falhava exatamente nestes
+// casos — "Man City" ficava sem tokens, "QPR" idem, "Spurs"!=="Tottenham",
+// "Sevilla"!=="Sevilha" — e o mesmo jogo entrava duas vezes na lista.
+// Agora: aliases de nome inteiro + expansões de token (PT/EN) + remoção de
+// prefixos genéricos (FC/SC/AC...) mantendo sufixos que distinguem (City vs
+// United), e sameTeam por subconjunto de tokens (forma curta ⊆ forma completa)
+// com tolerância fuzzy. sameTeam só decide ao nível do JOGO (as duas equipas +
+// hora próxima + liga compatível), nunca sozinho.
+const teamNameAliases={"spurs":"tottenham hotspur","qpr":"queens park rangers","wolves":"wolverhampton wanderers","boro":"middlesbrough","hearts":"heart of midlothian","hibs":"hibernian","gladbach":"borussia monchengladbach","mk dons":"milton keynes dons","cc mariners":"central coast mariners","c palace":"crystal palace","a fukuoka":"avispa fukuoka","melbourne c":"melbourne city","melbourne v":"melbourne victory","istanbul bb":"istanbul basaksehir","celta de vigo ii":"celta fortuna","celta vigo ii":"celta fortuna","red star":"crvena zvezda","estrela vermelha":"crvena zvezda","sint truidense":"st truiden","sint truiden":"st truiden","st truidense":"st truiden","psg":"paris saint germain","paris sg":"paris saint germain","vitoria sc":"vitoria guimaraes","v guimaraes":"vitoria guimaraes","sporting lisboa":"sporting","sporting clube de portugal":"sporting","rennes":"stade rennais","inter milao":"inter milan","internazionale":"inter milan","athletic":"athletic bilbao","athletic club":"athletic bilbao","atletico bilbao":"athletic bilbao","atletico bilbau":"athletic bilbao","yokohama fm":"yokohama f marinos","accrington st":"accrington stanley","hertha bsc":"hertha berlin"};
+const teamTokenExpansions={man:"manchester",utd:"united",wed:"wednesday",nottm:"nottingham",reds:"red",koln:"cologne",colonia:"cologne",munique:"munich",munchen:"munich",sevilha:"sevilla",milao:"milan",napoles:"napoli",genova:"genoa",marselha:"marseille",sociedade:"sociedad",bilbau:"bilbao",corunha:"coruna",maiorca:"mallorca",estugarda:"stuttgart",hamburgo:"hamburg",friburgo:"freiburg",wolfsburgo:"wolfsburg",bolonha:"bologna",florenca:"fiorentina",lacio:"lazio",estrasburgo:"strasbourg",roterdao:"rotterdam",lisboa:"lisbon"};
+const genericTeamTokens=new Set(["fc","cf","sc","ac","afc","fk","sk","sv","tsg","vfb","fsv","rc","cd","sd","ud","rcd","ca","cp","club","clube","de","da","do","das","dos","the","la","le","el","w","women","feminino","bsc","tsv","ssv","sg","osc","vfl","spvgg"]);
+// Tokens que sozinhos não identificam equipa nenhuma ("City", "United", "Real").
+const genericSoleTokens=new Set(["city","united","town","rovers","wanderers","athletic","county","albion","hotspur","real","new","north","south","east","west","central"]);
+const teamTokensCache=new Map();
+function canonicalTeamTokens(name){
+ const key=norm(name);
+ if(teamTokensCache.has(key))return teamTokensCache.get(key);
+ const base=teamNameAliases[key]||key;
+ let toks=base.split(" ").filter(t=>t&&!genericTeamTokens.has(t)).map(t=>teamTokenExpansions[t]||t);
+ if(!toks.length)toks=base.split(" ").filter(Boolean);
+ teamTokensCache.set(key,toks);
+ return toks;
+}
+function editDistance(a,b){
+ if(Math.abs(a.length-b.length)>2)return 3;
+ let prev=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){const cur=[i];
+  for(let j=1;j<=b.length;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+  prev=cur;}
+ return prev[b.length];
+}
+function tokenMatch(a,b){
+ if(a===b)return true;
+ const min=Math.min(a.length,b.length);
+ if(min>=6&&(a.startsWith(b)||b.startsWith(a)))return true; // Genclerbirli ~ Genclerbirligi
+ if(min>=5&&editDistance(a,b)<=1)return true; // Sanfreece ~ Sanfrecce
+ if(min>=10&&editDistance(a,b)<=2)return true;
+ return false;
+}
+function sameTeam(a,b){
+ const A=canonicalTeamTokens(a),B=canonicalTeamTokens(b);
+ if(!A.length||!B.length)return false;
+ const small=A.length<=B.length?A:B,big=A.length<=B.length?B:A;
+ if(small.length===1&&genericSoleTokens.has(small[0]))return false;
+ return small.every(t=>big.some(u=>tokenMatch(t,u)));
+}
+function sameFixture(a,b){return sameTeam(a.home,b.home)&&sameTeam(a.away,b.away)}
+function kickoffClose(a,b,ms=2*3600e3){const d=Math.abs(new Date(a.kickoffAt).getTime()-new Date(b.kickoffAt).getTime());return Number.isFinite(d)&&d<=ms}
+function leagueCompatible(a,b){return !a.leagueLabel||!b.leagueLabel||a.leagueLabel===b.leagueLabel||Boolean(a.leagueCode&&b.leagueCode&&a.leagueCode===b.leagueCode)}
 function pct(x){return Number.isFinite(x)?(x*100).toFixed(1).replace(".",",")+"%":"—"}
 function odd(x){return Number.isFinite(Number(x))?Number(x).toFixed(2):"—"}
 // Odd total mostrada = produto EXATO das odds mostradas (2 casas) de cada perna.
@@ -230,6 +285,31 @@ function fairProbabilities(m){
  return raw.map(x=>x/sum);
 }
 function hasOdds(m){const v=x=>Number.isFinite(Number(x))&&Number(x)>1;return m.sport==="hockey"?(v(m.oddsHome)&&v(m.oddsAway)):(v(m.oddsHome)&&v(m.oddsDraw)&&v(m.oddsAway))}
+// Deduplicação final entre fontes: o mesmo jogo real (mesmas duas equipas por
+// identidade canónica, apito a <=2h, liga compatível — masculino/feminino e
+// jogos distintos dos mesmos clubes ficam separados) aparece UMA vez.
+// Prefere-se a versão com odds reais Betclic PT; os metadados em falta
+// (registos, probabilidades justas, mercados Betclic, estádio) são fundidos.
+function matchRank(m){return (m.oddsProvider==="Betclic PT · real"?100:0)+(hasOdds(m)?40:0)+(m.fairOnly?0:10)+(m.betclicMarkets?6:0)+(m.homeRecord?5:0)+(m.awayRecord?5:0)+(m.fairProbabilities?4:0)+(m.status==="FT"?3:0)+(m.venue?2:0)}
+function mergeMatch(winner,loser){
+ ["homeRecord","awayRecord","homeHomeRecord","awayRoadRecord","venue","fairProbabilities","betclicMarkets","betclicId","leagueCode","totalLine","oddsOver","oddsUnder","oddsPuckHome","oddsPuckAway","puckLineHome","puckLineAway"].forEach(k=>{
+   if((winner[k]===undefined||winner[k]===null||winner[k]==="")&&loser[k]!==undefined&&loser[k]!==null&&loser[k]!=="")winner[k]=loser[k];});
+ if(!winner.leagueLabel&&loser.leagueLabel)winner.leagueLabel=loser.leagueLabel;
+ if(!hasOdds(winner)&&hasOdds(loser)){winner.oddsHome=loser.oddsHome;winner.oddsDraw=loser.oddsDraw;winner.oddsAway=loser.oddsAway;winner.oddsProvider=loser.oddsProvider;winner.fairOnly=loser.fairOnly}
+ if(winner.status!=="FT"&&loser.status==="FT"){winner.status="FT";if(loser.scoreH!==undefined)winner.scoreH=loser.scoreH;if(loser.scoreA!==undefined)winner.scoreA=loser.scoreA}
+ return winner;
+}
+function dedupeMatches(list){
+ const out=[];let removed=0;
+ for(const m of list){
+  const idx=out.findIndex(x=>x.sport===m.sport&&kickoffClose(x,m)&&sameFixture(x,m)&&leagueCompatible(x,m));
+  if(idx<0){out.push(m);continue}
+  removed++;
+  const cur=out[idx];
+  out[idx]=matchRank(m)>matchRank(cur)?mergeMatch(m,cur):mergeMatch(cur,m);
+ }
+ return {matches:out,removed};
+}
 // Pré-jogo: a fonte pode manter "PRE" depois do apito inicial (ex.: jogo das 08:40
 // ainda "PRE" às 08:53). Excluir pelo relógio, não só por FT, com 5 min de
 // tolerância para relógios ligeiramente diferentes. O separador LIVE não usa isto.
@@ -1071,21 +1151,26 @@ async function betclicOddsFor(id,home,away){
  }
  return odds?{odds,markets}:null;
 }
-async function applyBetclicOdds(sameTeam){
+async function applyBetclicOdds(){
  betclicOddsCount=0;
  let data;try{data=await betclicList()}catch(e){return}
  const future=data.list.filter(b=>b.home&&b.away&&isPreMatchEligible({kickoffAt:b.kickoffAt,status:"PRE"}));
  const jobs=[];
  future.forEach(b=>{
-  const t=new Date(b.kickoffAt).getTime();
-  const dup=allMatches.find(m=>m.sport!=="hockey"&&Math.abs(new Date(m.kickoffAt).getTime()-t)<=2*3600e3&&sameTeam(m.home,b.home)&&sameTeam(m.away,b.away));
+  // Identidade canónica nas DUAS equipas (Man City=Manchester City,
+  // Spurs=Tottenham, Sevilha=Sevilla, QPR=QPR), preferindo a liga certa.
   const leagueLabel=betclicLeagueMap[norm(b.comp)]||null;
+  const cands=allMatches.filter(m=>m.sport!=="hockey"&&kickoffClose(m,b)&&sameTeam(m.home,b.home)&&sameTeam(m.away,b.away));
+  const dup=cands.find(m=>leagueLabel&&m.leagueLabel===leagueLabel)||cands.find(m=>leagueCompatible(m,{leagueLabel}))||cands[0];
   if(dup)jobs.push({b,target:dup,prio:popularLeagues.includes(dup.leagueLabel)?0:2});
   else if(leagueLabel)jobs.push({b,target:null,leagueLabel,prio:popularLeagues.includes(leagueLabel)?1:3});
  });
  jobs.sort((a,b2)=>a.prio-b2.prio||new Date(a.b.kickoffAt)-new Date(b2.b.kickoffAt));
  const queue=jobs.slice(0,260);let idx=0;
+ const claimedTargets=new Set();
  const worker=async()=>{while(idx<queue.length){const job=queue[idx++];
+  // Dois registos Betclic para o mesmo jogo: só o primeiro conta/entrega odds.
+  if(job.target){if(claimedTargets.has(job.target.id))continue;claimedTargets.add(job.target.id)}
   try{
    let det=data.odds[job.b.id];
    if(!det||Array.isArray(det)){det=await betclicOddsFor(job.b.id,job.target?job.target.home:job.b.home,job.target?job.target.away:job.b.away);if(det)data.odds[job.b.id]=det}
@@ -1117,18 +1202,15 @@ async function loadData(){try{
    return {...m,leagueLabel:leagueLabel(m),oddsProvider:m.oddsProvider||"AsianScore",fairProbabilities:f?f.fair_probabilities:null};
  });
  const existing=new Set(allMatches.map(m=>`${norm(m.home)}|${norm(m.away)}|${String(m.kickoffAt||"").slice(0,10)}`));
- // As duas fontes escrevem os mesmos jogos com nomes diferentes (ex.: "Red Star" vs
- // "FK Crvena Zvezda", "Sint-Truidense" vs "St. Truiden"). Sem esta fusão o mesmo jogo
+ // As fontes escrevem os mesmos jogos com nomes diferentes (ex.: "Man City" vs
+ // "Manchester City", "Spurs" vs "Tottenham", "Red Star" vs "FK Crvena Zvezda").
+ // Sem fusão por identidade canónica (sameTeam/sameFixture) o mesmo jogo
  // entrava duas vezes e podia aparecer em múltiplas diferentes.
- const stopTokens=new Set(["fc","sc","cf","ac","fk","sk","club","de","the","saudi","aif","town","city","united"]);
- const teamTokens=name=>new Set(norm(name).split(" ").filter(t=>t.length>=4&&!stopTokens.has(t)));
- const sameTeam=(a,b)=>{const ta=teamTokens(a),tb=teamTokens(b);return [...ta].some(t=>tb.has(t))};
  fairList.forEach(p=>{
    const key=`${norm(p.home)}|${norm(p.away)}|${String(p.kickoff_utc||"").slice(0,10)}`;
    if(existing.has(key)||!p.fair_odds)return;
-   const dup=allMatches.find(m=>String(m.kickoffAt||"").slice(0,13)===String(p.kickoff_utc||"").slice(0,13)
-     &&m.leagueLabel===canonicalLeague(p.league)
-     &&(sameTeam(m.home,p.home)||sameTeam(m.away,p.away)));
+   const cands=allMatches.filter(m=>kickoffClose(m,{kickoffAt:p.kickoff_utc})&&sameTeam(m.home,p.home)&&sameTeam(m.away,p.away));
+   const dup=cands.find(m=>m.leagueLabel===canonicalLeague(p.league))||cands[0];
    if(dup){
      if(!(dup.oddsHome&&dup.oddsDraw&&dup.oddsAway)){dup.oddsHome=p.fair_odds.home;dup.oddsDraw=p.fair_odds.draw;dup.oddsAway=p.fair_odds.away;dup.oddsProvider="TipsAudit · odd justa";dup.fairOnly=true}
      if(!dup.fairProbabilities)dup.fairProbabilities=p.fair_probabilities;
@@ -1153,9 +1235,19 @@ async function loadData(){try{
    if(!home||!away||!e.date)return;
    const ml=(comp.odds||[])[0]?.moneyline;
    const oddsHome=americanToDecimal(ml?.home?.close?.odds),oddsDraw=americanToDecimal(ml?.draw?.close?.odds),oddsAway=americanToDecimal(ml?.away?.close?.odds);
-   const dup=allMatches.find(m=>String(m.id||"").endsWith("-"+e.id)||(String(m.kickoffAt||"").slice(0,13)===String(e.date).slice(0,13)&&(sameTeam(m.home,home)||sameTeam(m.away,away))));
+   // Mesmo jogo: id ESPN embutido na fonte principal, ou as duas equipas por
+   // identidade canónica com apito próximo e liga compatível (masculino e
+   // feminino do mesmo clube não se fundem). A regra antiga "uma equipa
+   // partilha um token na mesma hora" tanto duplicava variantes como podia
+   // descartar jogos legítimos.
+   const dup=allMatches.find(m=>String(m.id||"").endsWith("-"+e.id))
+     ||allMatches.find(m=>m.sport!=="hockey"&&kickoffClose(m,{kickoffAt:e.date})&&sameTeam(m.home,home)&&sameTeam(m.away,away)&&leagueCompatible(m,{leagueLabel,leagueCode}));
    if(dup){
      if(!(dup.oddsHome&&dup.oddsDraw&&dup.oddsAway)&&oddsHome&&oddsDraw&&oddsAway){dup.oddsHome=oddsHome;dup.oddsDraw=oddsDraw;dup.oddsAway=oddsAway;dup.oddsProvider="ESPN · DraftKings"}
+     const rec2=c=>(c.records||[]).find(r=>r.type==="total")?.summary||"";
+     if(!dup.homeRecord)dup.homeRecord=rec2(homeC);
+     if(!dup.awayRecord)dup.awayRecord=rec2(awayC);
+     if(!dup.venue&&comp.venue?.fullName)dup.venue=comp.venue.fullName;
      return;
    }
    const rec=c=>(c.records||[]).find(r=>r.type==="total")?.summary||"";
@@ -1190,11 +1282,20 @@ async function loadData(){try{
      oddsProvider:"ESPN NHL · DraftKings"});
    nhlAdded++;
  });
- await applyBetclicOdds(sameTeam);
+ // Deduplicar a base antes da Betclic (alvos limpos) e outra vez depois
+ // (registos Betclic que não casaram com nenhum jogo existente). Contagens
+ // do estado são recontadas da lista final, sem duplicados.
+ const baseDedup=dedupeMatches(allMatches);allMatches=baseDedup.matches;
+ await applyBetclicOdds();
+ const finalDedup=dedupeMatches(allMatches);allMatches=finalDedup.matches;
+ const dedupRemoved=baseDedup.removed+finalDedup.removed;
  allMatches.sort((a,b)=>new Date(a.kickoffAt)-new Date(b.kickoffAt));
  selectedLeagues=new Set(popularLeagues);
  selectedGames=new Set(dayMatches().filter(m=>popularLeagues.includes(m.leagueLabel)&&isPreMatchEligible(m)&&hasOdds(m)).map(m=>m.id));
- $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte · ESPN: +${espnAdded} jogos de mais ligas · Betclic PT: ${betclicOddsCount} jogos com odds reais · Moneyway: ${moneywayData.matches?.length||0} jogos · NHL: ${nhlAdded} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
+ betclicOddsCount=allMatches.filter(m=>m.oddsProvider==="Betclic PT · real").length;
+ const espnCount=allMatches.filter(m=>/^espn-\d/.test(String(m.id))).length;
+ const nhlCount=allMatches.filter(m=>m.sport==="hockey").length;
+ $("status").textContent=`Ligado · ${allMatches.length} jogos na fonte (sem duplicados${dedupRemoved?`; ${dedupRemoved} duplicado(s) fundido(s)`:""}) · ESPN: ${espnCount} jogos de mais ligas · Betclic PT: ${betclicOddsCount} jogos com odds reais · Moneyway: ${moneywayData.matches?.length||0} jogos · NHL: ${nhlCount} jogos · atualizado às ${new Date().toLocaleTimeString("pt-PT")}`;
  renderLeagues();renderGames();
 }catch(e){$("status").textContent="Erro a carregar: "+(e&&e.message?e.message:e)}
 }
@@ -1409,8 +1510,17 @@ async function analyseSelected(){try{
  showTab("analysis");
 }
 let variantLevel=0;
-function matchKey(s){const parts=String(s.match).split(" x ");return parts.map(x=>cleanTeamName(x).split(" ").filter(t=>t.length>=4).sort().join(" ")).join("|")+"|"+String(s.kickoff).slice(0,10)}
+function matchKey(s){const parts=String(s.match).split(" x ");return parts.map(x=>[...canonicalTeamTokens(x)].sort().join(" ")).join("|")+"|"+String(s.kickoff).slice(0,10)}
 function pairKey(s){return matchKey(s).split("|").slice(0,2).sort().join("|")} // mesmo jogo mesmo com data/fonte diferente
+// Guarda extra contra variantes de nome do mesmo jogo (Hull vs Hull City,
+// Spurs vs Tottenham): compara as duas equipas por identidade canónica,
+// mesmo que as chaves textuais difiram.
+function sameSelectionFixture(a,b){
+ const pa=String(a.match).split(" x "),pb=String(b.match).split(" x ");
+ if(pa.length<2||pb.length<2)return false;
+ const ah=pa[0],aa=pa.slice(1).join(" x "),bh=pb[0],ba=pb.slice(1).join(" x ");
+ return (sameTeam(ah,bh)&&sameTeam(aa,ba))||(sameTeam(ah,ba)&&sameTeam(aa,bh));
+}
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 function loadHistory(){try{const h=JSON.parse(localStorage.getItem("jgHistory")||"[]");return Array.isArray(h)?h.filter(x=>x&&typeof x==="object"):[]}catch(e){return[]}}
 function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push({key,match:s.match,label:s.label,prob:s.prob,kickoff:s.kickoff,result:null})});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-500)))}catch(e){}}
@@ -1471,7 +1581,8 @@ async function buildMultiples(){try{
      {floor:.015,ceil:.04,maxLegsP:8,minProb:.30,maxStat:2,maxFragile:2,minCtx:42,minSup:.12,maxAlerts:2}];
  const targets=riskProfiles.map((r,i)=>({name:`${i+1}`,...r}));
  if(analysed.length<18)targets.forEach(t=>t.maxLegsP=Math.min(t.maxLegsP||10,analysed.length<12?2:3));
- const usedSignatures=new Set(),usedMatchKeys=new Set(),results=[];let prevProb=Infinity;
+ const usedSignatures=new Set(),usedMatchKeys=new Set(),usedLegs=[],results=[];let prevProb=Infinity;
+ const fixtureUsed=s=>usedLegs.some(u=>sameSelectionFixture(u,s));
  // Jogos distintos disponíveis: sem reservar jogos para as múltiplas seguintes,
  // as primeiras consumiam quase todos e a última ficava sem jogos (ex.: 19 jogos
  // em 18/12 davam só 4 múltiplas normais, mesmo cabendo 5 sem repetir jogos).
@@ -1496,7 +1607,7 @@ async function buildMultiples(){try{
      const legs=[],matches=new Set(),leagues={};
      let total=1,prob=1,csCount=0,statCount=0,hockeyCount=0,fragileCount=0,drawCount=0;
      if(mode==="includeCorrectScores"){
-       const csPool=target.seguraOnly?[]:pool.filter(s=>s.isCorrectScore&&!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s))); // resultado correto nunca semeia a Segura
+       const csPool=target.seguraOnly?[]:pool.filter(s=>s.isCorrectScore&&!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s))&&!fixtureUsed(s)); // resultado correto nunca semeia a Segura
        if(csPool.length){const seedLeg=csPool[iter%csPool.length];legs.push(seedLeg);matches.add(seedLeg.matchId);matches.add(matchKey(seedLeg));matches.add(pairKey(seedLeg));leagues[seedLeg.league]=(leagues[seedLeg.league]||0)+1;total*=shownOdd(seedLeg);prob*=seedLeg.prob;csCount=1}
      }
      for(const s of shuffled){
@@ -1513,7 +1624,7 @@ async function buildMultiples(){try{
        if(s.isHockey&&mode!=="onlyCorrectScoresNHL"&&hockeyCount>=1)continue; // máx. 1 NHL por múltipla (incl. Segura); no modo só RC NHL todas as pernas são NHL, sem repetir jogos
        if(target.seguraOnly&&mode!=="onlyDraws"&&mode!=="onlyCorrectScores"&&mode!=="onlyCorrectScoresNHL"&&!s.seguraEligible)continue; // Segura: futebol critérios fortes+zero alertas; NHL só com critérios NHL estritos (seguraEligible próprio)
        const mkKey=matchKey(s);
-       if(matches.has(s.matchId)||matches.has(mkKey)||matches.has(pairKey(s))||usedMatchKeys.has(mkKey)||usedMatchKeys.has(pairKey(s))||usedMatchKeys.has(s.matchId))continue;
+       if(matches.has(s.matchId)||matches.has(mkKey)||matches.has(pairKey(s))||usedMatchKeys.has(mkKey)||usedMatchKeys.has(pairKey(s))||usedMatchKeys.has(s.matchId)||fixtureUsed(s)||legs.some(u=>sameSelectionFixture(u,s)))continue;
        if((leagues[s.league]||0)>=4)continue;
        // Não pintar a múltipla num canto: ainda têm de caber as seleções mínimas
        // que faltam sem passar da odd máxima, e tem de ser possível chegar à mínima.
@@ -1538,7 +1649,7 @@ async function buildMultiples(){try{
      const objective=avgScore-legs.length*.07+avgCtx*.008+prob*1.6+weakest*.8+Math.log(Math.max(1,total))*.18-(legs.filter(s=>!s.real).length/legs.length*.3)-(legs.filter(s=>s.isStat).length*.25); // otimiza prob. conjunta e perna mais fraca
      if(!best||objective>best.objective)best={target,legs,total,prob,ev,objective,signature};
    }
-   if(best){best.targetIndex=ti;prevProb=best.prob;usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s));usedMatchKeys.add(pairKey(s))});results.push(verifyCombo(best))}
+   if(best){best.targetIndex=ti;prevProb=best.prob;usedSignatures.add(best.signature);best.legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s));usedMatchKeys.add(pairKey(s));usedLegs.push(s)});results.push(verifyCombo(best))}
  }
  // Fallback escalonado VISÍVEL: limiares estritos nunca podem dar zero/menos de
  // 5 múltiplas havendo jogos. Preenche as faixas de risco em falta, relaxa só o
@@ -1566,10 +1677,10 @@ async function buildMultiples(){try{
      const target=targets[ti],ceil=target.ceil||Math.min(.85,target.floor*3.2),floor=target.floor*.55;
      for(let t=0;t<tiers.length;t++){
        const cand=baseSels.filter(tiers[t])
-         .filter(s=>!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s))&&!usedMatchKeys.has(pairKey(s)))
+         .filter(s=>!usedMatchKeys.has(s.matchId)&&!usedMatchKeys.has(matchKey(s))&&!usedMatchKeys.has(pairKey(s))&&!fixtureUsed(s))
          .sort((a,b)=>((b.quality??b.score)+b.prob*1.4+(b.real?.25:0))-((a.quality??a.score)+a.prob*1.4+(a.real?.25:0)));
        const seen=new Set(),uniq=[];
-       for(const s of cand){if(seen.has(pairKey(s))||seen.has(s.matchId))continue;seen.add(pairKey(s));seen.add(s.matchId);uniq.push(s)}
+       for(const s of cand){if(seen.has(pairKey(s))||seen.has(s.matchId)||uniq.some(u=>sameSelectionFixture(u,s)))continue;seen.add(pairKey(s));seen.add(s.matchId);uniq.push(s)}
        if(uniq.length<2)continue;
        const legs=[uniq[0]];let prob=uniq[0].prob;
        for(const s of uniq.slice(1)){
@@ -1579,7 +1690,7 @@ async function buildMultiples(){try{
          legs.push(s);prob*=s.prob;
        }
        if(legs.length<2)continue;
-       legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s));usedMatchKeys.add(pairKey(s))});
+       legs.forEach(s=>{usedMatchKeys.add(s.matchId);usedMatchKeys.add(matchKey(s));usedMatchKeys.add(pairKey(s));usedLegs.push(s)});
        results.push(verifyCombo({target:{name:"fallback"},targetIndex:ti,legs,total:productOdds(legs),prob:productProb(legs),ev:0,objective:0,signature:legs.map(s=>s.matchId+s.label).join("|"),fallbackTier:t+1}));
        fallbackTier=Math.max(fallbackTier,t+1);mounted.add(ti);break;
      }
@@ -1700,7 +1811,7 @@ async function buildMaximum500(){try{
      if(s.isDraw&&drawLegs>=(tier<2?4:6))continue;
      if(s.isStat&&statLegs>=(tier<2?3:5))continue;
      if(s.isHockey&&hockeyLegs>=(tier<2?3:5))continue;
-     if(pairs.has(pairKey(s)))continue;
+     if(pairs.has(pairKey(s))||legs.some(u=>sameSelectionFixture(u,s)))continue;
      const ts=teamsOf(s);
      if(tier<3&&ts.some(t=>teams.has(t)))continue; // correlação: equipa repetida só no último nível
      if((leagues[s.league]||0)>=(tier<2?5:8))continue;
