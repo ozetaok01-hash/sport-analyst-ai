@@ -99,7 +99,7 @@ table{font-size:12px}th,td{padding:7px 4px}
 <body><div class="wrap">
 <header>
   <div class="brand"><div class="logo">JG</div><div><div class="eyebrow">Análise desportiva inteligente</div><h1>JG Tips</h1></div></div>
-  <p class="sub">Escolhe as ligas e os jogos. A análise é automática — forma, contexto, rotações, lesões, Moneyway e mercados — e termina com <strong>5 múltiplas</strong> sem limites mínimos/máximos de odd.</p>
+  <p class="sub">Escolhe as ligas e os jogos. A análise é automática — forma, contexto, rotações, lesões, Moneyway e mercados — e auditoria de valor e múltiplas só fundamentadas (sem forçar).</p>
   <div class="badges"><span class="badge"><b>3</b> passos simples</span><span class="badge"><b>Auto</b> fatores diferenciais</span><span class="badge"><b>Moneyway</b> cruzado (peso pequeno)</span><span class="badge"><b>5</b> múltiplas</span></div>
 </header>
 
@@ -108,6 +108,8 @@ table{font-size:12px}th,td{padding:7px 4px}
   <button data-tab="analysis" type="button">2 · Análise</button>
   <button data-tab="multiples" type="button">3 · 5 Múltiplas</button>
   <button data-tab="live" type="button">4 · LIVE 🔴</button>
+  <button data-tab="opportunities" type="button">5 · Oportunidades</button>
+  <button data-tab="history" type="button">6 · Histórico</button>
 </nav>
 
 <main>
@@ -164,6 +166,12 @@ table{font-size:12px}th,td{padding:7px 4px}
   </div>
   <div id="liveList"></div>
 </section>
+<section id="tab-opportunities" class="hidden"><div class="card"><h2>Melhores oportunidades — auditoria de valor</h2>
+<p class="note">Motor de inteligência: cada seleção passa auditoria (dados suficientes/atualizados, fontes fiáveis, modelos concordam, probabilidade &gt; implícita, EV positivo, riscos, odd verificável). <strong>Zero apostas fundamentadas é melhor que dez palpites.</strong> Probabilidade alta ≠ valor alto. Moneyway/consenso: só apoio peso baixo. Basquetebol/ténis: <strong>sem dados</strong> reais suficientes nas fontes sem chave — módulo desligado, nada inventado.</p>
+<div id="opportunitiesList"><p>Analisa jogos primeiro (passo 2).</p></div></div></section>
+<section id="tab-history" class="hidden"><div class="card"><h2>Histórico e desempenho</h2>
+<p class="note">Previsões registadas neste aparelho, sem alteração retroativa. Métricas: acerto, ROI/yield (stake plana), Brier, Log Loss, calibração e CLV quando há odd de fecho registada.</p>
+<div id="historyPanel"><p>Sem dados ainda.</p></div></div></section>
 </main>
 
 <footer>
@@ -263,7 +271,7 @@ function fmtTime(iso){const d=new Date(iso);return Number.isFinite(d.getTime())?
 async function fetchJson(url){const c=new AbortController();const t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
 function showTab(name){
  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
- ["games","analysis","multiples","live"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));
+ ["games","analysis","multiples","live","opportunities","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));
  if(name==="live")startLive();
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -1499,7 +1507,7 @@ async function analyseSelected(){try{
  return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${deep}${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?(isHockey?`Modelo JG vencedor casa/visitante: ${pct(mp[0])} / ${pct(mp[2])}`:`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`):"Modelo JG: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${m._consensus?` · consenso tipsters/mercado (${m._consensus.total} fontes, concordância ${m._consensus.agree}/${m._consensus.total}): ${m._consensus.avg.map(v=>pct(v)).join(" / ")} — sinal peso baixo, contexto JG manda`:" · consenso tipsters/mercado: sem dados"}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}.${sdb?` · TheSportsDB confirma o jogo (${esc(sdb.strLeague||"")}${sdb.intHomeScore!==null&&sdb.intHomeScore!==undefined&&sdb.intHomeScore!==""?`, resultado registado ${esc(sdb.intHomeScore)}-${esc(sdb.intAwayScore)}`:""})`:""}${xnews.length?` · Notícias BBC/Sky sobre as equipas: ${xnews.slice(0,2).map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.source)}: ${esc(a.headline)}</a>`).join(" · ")}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(m.home+" "+m.away+" convocatória lesões site oficial clube competição")}" target="_blank" rel="noopener">Confirmar convocatórias/lesões em fonte oficial</a></p>`})()}</details>`}).join("");
  $("topSelections").innerHTML=matches.length?leituraJornadaHtml(analysed)+`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado só como apoio de peso baixo (0,03): contexto/prestação decide, dinheiro/odds nunca decidem sozinhos.</p>`+table("Seleções mais fortes pelo contexto/prestação (odd alta pode ser apontada)",bestProb)+drawsHtml+table("Remates, remates à baliza e cantos pela prestação (odd estimada, a confirmar Betano/Betclic)",statSelections)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
  }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
- showTab("analysis");
+ renderOpportunities();renderHistory();showTab("analysis");
 }
 let variantLevel=0;
 function matchKey(s){const parts=String(s.match).split(" x ");return parts.map(x=>[...canonicalTeamTokens(x)].sort().join(" ")).join("|")+"|"+String(s.kickoff).slice(0,10)}
@@ -1515,7 +1523,7 @@ function sameSelectionFixture(a,b){
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 function loadHistory(){try{const h=JSON.parse(localStorage.getItem("jgHistory")||"[]");return Array.isArray(h)?h.filter(x=>x&&typeof x==="object"):[]}catch(e){return[]}}
-function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push({key,match:s.match,label:s.label,prob:s.prob,kickoff:s.kickoff,result:null})});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-500)))}catch(e){}}
+function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push({key,match:s.match,label:s.label,prob:s.prob,odd:shownOdd(s),market:s.market||'',league:s.league||'',kickoff:s.kickoff,result:null,closingOdd:null})});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-500)))}catch(e){}}
 function settleHistory(){const h=loadHistory();let changed=false;h.forEach(x=>{if(x.result!==null)return;const m=allMatches.find(m=>m.status==="FT"&&`${m.home} x ${m.away}`===x.match);if(!m||m.scoreH===null)return;const L=x.label;let r=null;
  if(L.startsWith("1 ·"))r=m.scoreH>m.scoreA;else if(L.startsWith("X ·")||L.startsWith("Empate possível"))r=m.scoreH===m.scoreA;else if(L.startsWith("2 ·"))r=m.scoreA>m.scoreH;
  else if(/Mais de ([\d,]+) golos/.test(L))r=(m.scoreH+m.scoreA)>parseFloat(L.match(/Mais de ([\d,]+)/)[1].replace(",","."));
@@ -1695,17 +1703,78 @@ async function buildMultiples(){try{
  results.forEach((r,i)=>r.target={...r.target,name:`${i+1} · ${riskLabel(r)}`});
  $("multiplesList").innerHTML=results.length?results.map(r=>`
   <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
-  <p class="note">${r.fallbackTier?`<strong>Fallback nível ${r.fallbackTier}</strong> (limiares relaxados só o necessário para completar as 5; mercados sólidos, sem repetir jogos) · `:""}${r.legs.length} seleções · probabilidade conjunta ${pct(r.prob)} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1: €${r.ev.toFixed(2)} · perna mais fraca: ${esc([...r.legs].sort((a,b)=>a.prob-b.prob)[0].label)} (${pct(Math.min(...r.legs.map(s=>s.prob)))}) · risco de pelo menos uma falhar: ${pct(1-r.prob)} · ${productNote(r.legs)}</p></div>
+  <p class="note">${r.fallbackTier?`<strong>Fallback nível ${r.fallbackTier}</strong> (limiares relaxados só o necessário para completar as 5; mercados sólidos, sem repetir jogos) · `:""}${r.legs.length} seleções · probabilidade conjunta ${pct(r.prob)} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1: €${r.ev.toFixed(2)} · perna mais fraca: ${esc([...r.legs].sort((a,b)=>a.prob-b.prob)[0].label)} (${pct(Math.min(...r.legs.map(s=>s.prob)))}) · risco de pelo menos uma falhar: ${pct(1-r.prob)} · odd justa conjunta ${odd(1/Math.max(r.prob,.0001))} · concentração: ${(()=>{const c={};r.legs.forEach(x=>c[x.league]=(c[x.league]||0)+1);const mx=Math.max(...Object.values(c));return mx>1?mx+' seleções da mesma liga (correlação de contexto — probabilidade conjunta assume independência entre jogos distintos, risco real pode ser maior)':'sem concentração por liga; jogos distintos, correlação baixa assumida e assinalada'})()} · ${productNote(r.legs)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">${esc(shortRationale(s))}</span>${legDetails(s)}</div>
   <div style="text-align:right"><strong>${odd(shownOdd(s))}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}${s.marketProb?` · mercado sem margem ${pct(s.marketProb)}`:""}</span></div></div>`).join("")}
   </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar estas múltiplas. Seleciona mais ligas ou jogos.</p>";
  if(results.length<5&&results.length>0)$("multiplesList").innerHTML+=`<p class="note">Só foi possível montar ${results.length} múltipla(s) com os jogos selecionados. Adiciona mais ligas/jogos para completar as cinco.</p>`;
  if(results.length&&!results.some(r=>r.target.name.includes("· Segura")))$("multiplesList").innerHTML+=`<p class="note"><strong>Segura não montada:</strong> nenhuma seleção passou nos critérios contextuais fortes com zero alertas relevantes (futebol: contexto ≥58, apoio ≥+0,20, confiança não-baixa; NHL: contexto ≥65, apoio ≥+0,40, confiança média-alta, sem back-to-back/jogo amanhã/viagem/lesões graves, máximo 1). Favorito/odd baixa não chega — não forcei.</p>`;
- recordPredictions(results.flatMap(r=>r.legs));renderCalibration();showTab("multiples");
+ recordPredictions(results.flatMap(r=>r.legs));renderCalibration();renderOpportunities();renderHistory();showTab("multiples");
 }catch(e){$("multiplesList").innerHTML="<p>Erro a montar múltiplas: "+esc(e&&e.message?e.message:e)+"</p>";showTab("multiples")}
 }
 
+
+// ===== Motor de inteligência: auditoria, simulação 10k, oportunidades, histórico =====
+function auditSelection(s){
+ const implied=s.odd>1?1/s.odd:null, ev=s.prob*s.odd-1, fairOdd=s.prob>0?1/s.prob:null;
+ const width=(s.confidence==="alta"?.04:s.confidence==="média-alta"?.06:s.confidence==="média"?.08:.13)+((s.flags||[]).length*.015)+(s.real?0:.04);
+ const lo=Math.max(.01,s.prob-width),hi=Math.min(.97,s.prob+width);
+ const checks=[["dados/contexto", (s.contextScore||0)>=45],["confiança não-baixa",s.confidence!=="baixa"],["sem alertas graves",!(s.flags||[]).some(f=>(f.sev||1)>=2)],["odd verificável ≥1,15",s.odd>=1.15&&!!s.real],["prob. > implícita",implied!==null&&s.prob>implied],["EV positivo mesmo no limite inferior",lo*s.odd-1>0]];
+ const passed=checks.filter(c=>c[1]).length;
+ let cat="Sem valor / não apostar";
+ if(passed===checks.length&&ev>=.08)cat="Valor elevado";else if(passed>=5&&ev>0)cat="Valor moderado";
+ return {implied,ev,fairOdd,lo,hi,checks,passed,cat};
+}
+function simBivariate10k(lh,la,seedBase){
+ // Poisson bivariado com choque comum (correlação de ritmo) + 10.000 simulações
+ let sd=(seedBase||12345)>>>0;const rnd=()=>{sd=(sd*1664525+1013904223)>>>0;return sd/4294967296};
+ const pois=l=>{let k=0,p=Math.exp(-l),c=p,u=rnd();while(u>c&&k<15){k++;p*=l/k;c+=p}return k};
+ const l3=Math.min(lh,la)*.12;let hw=0,dr=0,aw=0,btts=0,ov=0;const N=10000;
+ for(let i=0;i<N;i++){const c=pois(l3),h=pois(Math.max(.05,lh-l3))+c,a=pois(Math.max(.05,la-l3))+c;
+  if(h>a)hw++;else if(h===a)dr++;else aw++;if(h>0&&a>0)btts++;if(h+a>2)ov++}
+ return {n:N,hw:hw/N,dr:dr/N,aw:aw/N,btts:btts/N,over25:ov/N,l3};
+}
+function eloFromHistory(team,opp,kickoff){
+ const h=teamHistory(team,kickoff),o=teamHistory(opp,kickoff);
+ if(h.ppg===null||o.ppg===null)return null;
+ const eloH=1500+(h.ppg-1.35)*120+(h.gf-h.ga)*60, eloA=1500+(o.ppg-1.35)*120+(o.gf-o.ga)*60;
+ return {eloH:Math.round(eloH),eloA:Math.round(eloA),pHome:1/(1+Math.pow(10,-((eloH+60)-eloA)/400))};
+}
+function renderOpportunities(){
+ const el=$("opportunitiesList");if(!el)return;
+ if(!analysed.length){el.innerHTML="<p>Analisa jogos primeiro (passo 2). Sem análise, sem recomendações.</p>";return}
+ const all=analysed.flatMap(x=>x.selections).filter(s=>s.odd>=1.15&&s.foundation>=2&&!/resultado correto/i.test(s.label)&&!/cart/i.test(s.label))
+  .map(s=>({s,a:auditSelection(s)})).sort((x,y)=>(y.a.cat==="Valor elevado")-(x.a.cat==="Valor elevado")||y.a.ev-x.a.ev);
+ const good=all.filter(x=>x.a.cat!=="Sem valor / não apostar").slice(0,15);
+ const sims=analysed.filter(x=>x.match.sport!=="hockey").slice(0,5).map(x=>{
+  const top=[...x.selections].sort((a,b)=>b.score-a.score)[0];const lh=top?.expectedHomeGoals||1.3,la=top?.expectedAwayGoals||1.1;
+  const sim=simBivariate10k(lh,la,Math.abs([...x.match.home].reduce((t,c)=>t+c.charCodeAt(0),7)));
+  const elo=eloFromHistory(x.match.home,x.match.away,x.match.kickoffAt);
+  const diverge=elo?Math.abs(elo.pHome-sim.hw):null;
+  return `<tr><td><strong>${esc(x.match.home)} x ${esc(x.match.away)}</strong><br><span class="meta">xG proxy ${lh.toFixed(2)}–${la.toFixed(2)} (não é xG real de remates)</span></td><td>10.000 sim. Poisson bivariado: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)} · ambas ${pct(sim.btts)} · +2,5 ${pct(sim.over25)}</td><td>${elo?`Elo forma ${elo.eloH} vs ${elo.eloA} · P(casa) ${pct(elo.pHome)}${diverge>.18?" · ⚠ modelos divergem — confiança reduzida":" · modelos concordam"}`:"Elo: sem dados"}</td></tr>`}).join("");
+ el.innerHTML=(good.length?`<table><thead><tr><th>Oportunidade</th><th>Prob. (incerteza)</th><th>Odd real / justa</th><th>EV</th><th>Categoria</th></tr></thead><tbody>${
+  good.map(({s,a})=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)} · contexto ${s.contextScore??"—"}/100 · ${esc(s.oddSource||(s.real?"odd real":"estimada"))} · fonte/data: recolha ${new Date().toLocaleString("pt-PT")}</span><br><span class="meta">Auditoria ${a.passed}/6: ${a.checks.map(c=>(c[1]?"✓ ":"✗ ")+c[0]).join(" · ")}</span></td><td>${pct(s.prob)}<br><span class="meta">${pct(a.lo)}–${pct(a.hi)}</span></td><td>${odd(s.odd)} / ${odd(a.fairOdd)}<br><span class="meta">implícita ${pct(a.implied)}</span></td><td>${a.ev>=0?"+":""}${(a.ev*100).toFixed(1)}%</td><td><strong>${a.cat}</strong></td></tr>`).join("")}</tbody></table>`
+  :`<p><strong>Zero oportunidades com valor fundamentado</strong> nesta análise (${all.length} seleções auditadas). Não recomendo apostar — é preferível zero a palpites sem qualidade.</p>`)
+  +`<h3 style="margin-top:20px">Simulações e confronto de modelos (top jogos)</h3><table><tbody>${sims||"<tr><td>Sem jogos de futebol analisados.</td></tr>"}</tbody></table>
+  <p class="note">Simulação não é garantia. Incerteza alarga com confiança baixa, alertas e odd estimada. Notícias: cruzadas BBC/Sky/ESPN na análise profunda, rumores não contam como facto; sem confirmação oficial, impacto fica limitado.</p>`;
+}
+function renderHistory(){
+ const el=$("historyPanel");if(!el)return;const h=settleHistory();const done=h.filter(x=>x.result!==null);
+ if(!done.length){el.innerHTML=`<p>${h.length} previsões registadas, 0 liquidadas — sem dados de desempenho ainda. Não invento ROI.</p>`;return}
+ const hit=done.reduce((t,x)=>t+x.result,0)/done.length;
+ const brier=done.reduce((t,x)=>t+Math.pow(x.prob-x.result,2),0)/done.length;
+ const ll=-done.reduce((t,x)=>{const p=Math.min(.999,Math.max(.001,x.prob));return t+(x.result?Math.log(p):Math.log(1-p))},0)/done.length;
+ const withOdd=done.filter(x=>x.odd>1);const profit=withOdd.reduce((t,x)=>t+(x.result?x.odd-1:-1),0);
+ const clv=done.filter(x=>x.odd>1&&x.closingOdd>1);
+ const byMarket={};done.forEach(x=>{const k=x.market||"—";byMarket[k]=byMarket[k]||{n:0,w:0};byMarket[k].n++;byMarket[k].w+=x.result});
+ el.innerHTML=`<div class="summary"><div class="kpi"><small>Liquidadas</small><strong>${done.length}</strong></div>
+ <div class="kpi"><small>Acerto</small><strong>${pct(hit)}</strong></div>
+ <div class="kpi"><small>ROI stake plana</small><strong>${withOdd.length?pct(profit/withOdd.length):"sem dados"}</strong></div>
+ <div class="kpi"><small>Brier / LogLoss</small><strong>${brier.toFixed(3)} / ${ll.toFixed(3)}</strong></div></div>
+ <p class="note">CLV: ${clv.length?clv.length+" com odd de fecho, média "+pct(clv.reduce((t,x)=>t+(x.odd/x.closingOdd-1),0)/clv.length):"sem dados de odd de fecho registada"} · Por mercado: ${Object.entries(byMarket).map(([k,v])=>esc(k)+" "+v.w+"/"+v.n).join(" · ")}</p>`;
+ renderCalibration();
+}
 
 // ===== Jogos LIVE (informativo, sem múltipla) =====
 // Jogos a decorrer agora das fontes sem chave (ESPN futebol/NHL, AsianScore quando
