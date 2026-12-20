@@ -605,6 +605,10 @@ function marketsFor(m){
    s.divergence=s.marketProb!==null?s.probRaw-s.marketProb:null;
    s.prob=s.marketProb!==null?clamp(.45*s.probRaw+.55*s.marketProb,.01,.88)
      :clamp(.82*s.probRaw+.18*(s.isDraw?.26:s.isCorrectScore?.10:.50),.01,s.isStat?.78:.84);
+   // Fase 4 (walk-forward 731 jogos, 7 ligas): favoritos >65% tinham excesso
+   // de confiança (previsto 72,7% vs observado 69,1%). Calibração Platt
+   // ajustada fora da amostra (a=-0,019, b=0,954) só acima de 65%.
+   if(s.market==="1X2"&&!s.label.startsWith("X ·")&&s.prob>.65){const lg=Math.log(s.prob/(1-s.prob));s.prob=1/(1+Math.exp(-(-0.019+0.954*lg)))}
    if(!s.real)s.odd=1/s.prob;
    s.contextScore=Math.round(clamp(factors.filter(f=>ctxNamesAll.includes(f.name)).reduce((a,f)=>a+Math.abs(f.value)*f.weight,0)*22,0,100));
    // Apoio contextual direcional desta seleção (nunca odd/favoritismo):
@@ -643,6 +647,11 @@ function marketsFor(m){
      :s.isDraw?((s.drawProb||0)>=.30&&s.contextScore>=35&&s.confidence!=="baixa"?2:1)
      :(s.contextScore>=42&&support>=.12&&!s.severeAlerts&&s.alertScore<=2&&s.confidence!=="baixa"?2:1);
    // Segura: só critérios contextuais fortes escritos e ZERO alertas relevantes.
+   // Fase 4: Ambas marcam não bateu a base de forma conclusiva fora da
+   // amostra (IC do Brier inclui zero em todas as variantes: independente,
+   // bivariado, Dixon-Coles, forma ponderada, casa/fora). Sem recomendações:
+   // fica só na análise até validação prospetiva.
+   if(s.market.startsWith("Ambas marcam"))s.foundation=Math.min(s.foundation,1);
    s.fragile=["Ambas marcam e resultado","Baliza a zero","Vencer sem sofrer","Intervalo","Golos ao intervalo","Ambas marcam ao intervalo","Golos nas duas partes"].includes(s.market)||s.isStat;
    s.seguraEligible=Boolean(s.foundation>=2&&!s.isDraw&&!s.isCorrectScore&&!s.fragile&&s.real&&s.contextScore>=58&&support>=.20&&flags.length===0&&s.confidence!=="baixa"&&s.prob>=.55&&s.prob<=.85&&(s.divergence===null||Math.abs(s.divergence)<=.10));
    s.footballEligible=s.foundation>=2&&s.confidence!=="baixa"&&!s.severeAlerts;
@@ -650,6 +659,15 @@ function marketsFor(m){
    if(!s.isDraw&&!s.isCorrectScore&&!s.isStat)s.rationale=criteriaText+auditLine;
    else s.rationale+=" Odd baixa/favoritismo não pontuou; critérios são prestação, objetivo, calendário, rotação/lesões, encaixe e mood."+auditLine;
    const sidePenalty=side==="home"?fr.penaltyHome:side==="away"?fr.penaltyAway:Math.max(fr.penaltyHome,fr.penaltyAway);
+   // Confiança estatística (Fase 4) — separada da probabilidade de vitória:
+   // qualidade/quantidade de dados + calibração histórica do mercado +
+   // concordância modelo-mercado − incerteza (alertas/odd estimada).
+   const marketCal=s.market==="1X2"||s.label.includes("2,5 golos")?22:s.market.startsWith("Ambas marcam")?4:s.isStat?6:s.isCorrectScore?8:12;
+   s.confidenceScore=Math.max(0,Math.min(100,Math.round(
+     (s.confidence==="alta"?30:s.confidence==="média"?20:8)
+     +Math.min(20,(fr.dataPts||0)*2.5)+marketCal
+     +(s.divergence===null?6:Math.max(0,14-Math.abs(s.divergence)*90))
+     +(s.real?8:0)-s.alertScore*4-(s.severeAlerts?10:0))));
    // Qualidade da perna: contexto manda, mas probabilidade calibrada, mercado
    // real e divergência modelo-mercado contam — perna frágil/estimada penaliza.
    const supCap=s.fragile?Math.min(support,.25):support;
@@ -1719,7 +1737,7 @@ async function buildMultiples(){try{
   <p class="note">${r.fallbackTier?`<strong>Fallback nível ${r.fallbackTier}</strong> (limiares relaxados só o necessário para completar as 5; mercados sólidos, sem repetir jogos) · `:""}${r.legs.length} seleções · probabilidade conjunta (independência entre jogos) ${pct(r.prob)} · ajustada correlação/incerteza ${pct(r.metrics.adj)} · EV ajustado ${r.metrics.evAdj>=0?"+":""}${(r.metrics.evAdj*100).toFixed(1)}%${r.metrics.estimated?` · ⚠ ${r.metrics.estimated} perna(s) com odd estimada: EV não verificável nessa parte`:""} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1: €${r.ev.toFixed(2)} · perna mais fraca: ${esc([...r.legs].sort((a,b)=>a.prob-b.prob)[0].label)} (${pct(Math.min(...r.legs.map(s=>s.prob)))}) · risco de pelo menos uma falhar: ${pct(1-r.prob)} · odd justa conjunta ${odd(1/Math.max(r.prob,.0001))} · classificação: prob. ajustada ${pct(r.metrics.adj)} (incerteza ±${pct(r.metrics.unc)}, qualidade dados ${Math.round(r.metrics.dataQ*100)}/100, EV ${r.metrics.evRet>=0?"+":""}${(r.metrics.evRet*100).toFixed(1)}%) · concentração: ${(()=>{const c={};r.legs.forEach(x=>c[x.league]=(c[x.league]||0)+1);const mx=Math.max(...Object.values(c));return mx>1?mx+' seleções da mesma liga (correlação de contexto — probabilidade conjunta assume independência entre jogos distintos, risco real pode ser maior)':'sem concentração por liga; jogos distintos, correlação baixa assumida e assinalada'})()} · ${productNote(r.legs)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">${esc(shortRationale(s))}</span>${legDetails(s)}</div>
-  <div style="text-align:right"><strong>${odd(shownOdd(s))}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}${s.marketProb?` · mercado ajust. (margem assumida) ${pct(s.marketProb)}`:""}</span></div></div>`).join("")}
+  <div style="text-align:right"><strong>${odd(shownOdd(s))}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança estatística ${s.confidenceScore??"—"}/100 (≠ prob. de vitória) · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}${s.marketProb?` · mercado ajust. (margem assumida) ${pct(s.marketProb)}`:""}</span></div></div>`).join("")}
   </article>`).join(""):"<p>Não há jogos/seleções suficientes para montar estas múltiplas. Seleciona mais ligas ou jogos.</p>";
  const mountedCats=new Set(results.map(r=>riskLabel(r)));
  const missingCats=["Elevada probabilidade","Equilibrada","Agressiva","Elevado retorno potencial"].filter(c=>!mountedCats.has(c));
@@ -1786,6 +1804,7 @@ function renderOpportunities(){
   good.map(({s,a})=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)} · contexto ${s.contextScore??"—"}/100 · ${esc(s.oddSource||(s.real?"odd real":"estimada"))} · fonte/data: recolha ${new Date().toLocaleString("pt-PT")}</span><br><span class="meta">Auditoria ${a.passed}/6: ${a.checks.map(c=>(c[1]?"✓ ":"✗ ")+c[0]).join(" · ")}</span></td><td>${pct(s.prob)}<br><span class="meta">${pct(a.lo)}–${pct(a.hi)}</span></td><td>${odd(shownOdd(s))} / ${odd(a.fairOdd)}<br><span class="meta">implícita ${pct(a.implied)}</span></td><td>${a.ev>=0?"+":""}${(a.ev*100).toFixed(1)}%</td><td><strong>${a.cat}</strong></td></tr>`).join("")}</tbody></table>`
   :`<p><strong>Zero oportunidades com valor fundamentado</strong> nesta análise (${all.length} seleções geradas com fundamento, antes da auditoria de valor). Não recomendo apostar — é preferível zero a palpites sem qualidade.</p>`)
   +`<h3 style="margin-top:20px">Simulações e confronto de modelos (top jogos)</h3><table><tbody>${sims||"<tr><td>Sem jogos de futebol analisados.</td></tr>"}</tbody></table>
+  <p class="note">Validação Fase 4 (walk-forward, 731 jogos, 7 ligas): 1X2 e Over 2,5 batem a base; Ambas marcam não bateu a base de forma conclusiva — sem recomendações nesse mercado; favoritos &gt;65% calibrados (Platt). Rentabilidade não comprovada.</p>
   <p class="note">Simulação não é garantia. Incerteza alarga com confiança baixa, alertas e odd estimada. Notícias: cruzadas BBC/Sky/ESPN na análise profunda, rumores não contam como facto; sem confirmação oficial, impacto fica limitado.</p>`;
 }
 function renderHistory(){
