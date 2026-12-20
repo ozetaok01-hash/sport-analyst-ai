@@ -195,6 +195,7 @@ img,pre{max-width:100%}pre{overflow-x:auto}
     <h2>Análise detalhada</h2>
     <p id="analysisIntro">Primeiro escolhe os jogos e prime “Analisar jogos selecionados”.</p>
     <button class="primary" id="buildBtn" type="button">MONTAR MÚLTIPLAS</button>
+    <div id="fase9Panel"></div>
     <details><summary><strong>Análise das equipas (minimizar/expandir)</strong></summary><div id="analysisSummary"></div><div id="topSelections"></div></details>
     <label class="check"><input type="checkbox" id="includeEstimated"><span>Incluir mercados estimados pelo modelo nas múltiplas (desligado por defeito — Fase 7; dupla hipótese, golos, empate anula — sem cartões; remates, remates à baliza e cantos ficam só na análise, sem validação). As odds 1X2 são reais da Betclic PT quando rotuladas assim (outras fontes vêm rotuladas); as outras são odds justas estimadas e devem ser confirmadas na casa.</span></label>
   </div>
@@ -599,8 +600,13 @@ function marketsFor(m){
  add("Intervalo",`Intervalo 1 · ${m.home}`,htSum((h,a)=>h>a));add("Intervalo","Intervalo X · Empate",htSum((h,a)=>h===a));add("Intervalo",`Intervalo 2 · ${m.away}`,htSum((h,a)=>a>h));
  [0.5,1.5,2.5].forEach(line=>{add("Golos ao intervalo",`Intervalo mais de ${String(line).replace(".",",")} golos`,htSum((h,a)=>h+a>line));add("Golos ao intervalo",`Intervalo menos de ${String(line).replace(".",",")} golos`,htSum((h,a)=>h+a<line))});
  add("Ambas marcam ao intervalo","Ambas marcam ao intervalo · Sim",htSum((h,a)=>h>0&&a>0));
- const htProbs=[htSum((h,a)=>h>a),htSum((h,a)=>h===a),htSum((h,a)=>a>h)],ftProbs=fair;
- ["1","X","2"].forEach((ht,i)=>["1","X","2"].forEach((ft,j)=>add("Intervalo/final",`Intervalo/final ${ht}/${ft}`,htProbs[i]*ftProbs[j])));
+ // Intervalo/final conjunto: matriz 1.ª parte x matriz 2.ª parte (convolução),
+ // nunca produto de marginais intervalo x final (independência incorreta).
+ const shMatrix=scoreMatrix(fit.lh*(1-1/2.25),fit.la*(1-1/2.25));
+ const htft={"1/1":0,"1/X":0,"1/2":0,"X/1":0,"X/X":0,"X/2":0,"2/1":0,"2/X":0,"2/2":0};
+ htMatrix.forEach((row,h1)=>row.forEach((p1,a1)=>shMatrix.forEach((row2,h2)=>row2.forEach((p2,a2)=>{
+   const ht=h1>a1?"1":h1===a1?"X":"2",ft=(h1+h2)>(a1+a2)?"1":(h1+h2)===(a1+a2)?"X":"2";htft[ht+"/"+ft]+=p1*p2;}))));
+ ["1","X","2"].forEach(ht=>["1","X","2"].forEach(ft=>add("Intervalo/final",`Intervalo/final ${ht}/${ft}`,htft[ht+"/"+ft])));
  add("Golos nas duas partes","Golo nas duas partes · Sim",(1-Math.exp(-(fit.lh+fit.la)/2.25))*(1-Math.exp(-(fit.lh+fit.la)*1.25/2.25)));
  add("Segunda parte","Mais golos na 2.ª parte",.38);add("Segunda parte","Mais golos na 1.ª parte",.27);add("Segunda parte","Partes com igual nº de golos",.35);
  // Resultados corretos: placares pela PRESTAÇÃO das equipas, não pelas odds.
@@ -637,7 +643,7 @@ function marketsFor(m){
    if(sc.prob<.03||sc.prob>.28)return;
    const sel=mk("Resultado correto",`Resultado correto · ${m.home} ${sc.h}-${sc.a} ${m.away}`,sc.prob);
    sel.isCorrectScore=true;sel.scoreline=`${sc.h}-${sc.a}`;sel.csRank=idx+1;
-   sel.csRationale=`Placar ${sc.h}-${sc.a} pela prestação: xG estimado ${csLh.toFixed(2).replace(".",",")}–${csLa.toFixed(2).replace(".",",")} a partir de ${csBasis}. Distribuição Poisson (equivalente à simulação Monte Carlo de 10.000 jogos) coloca este placar em ${idx+1}.º mais provável (${pct(sc.prob)}). As odds não definiram esta seleção; odd estimada a confirmar na casa.`;
+   sel.csRationale=`Placar ${sc.h}-${sc.a} pela prestação: golos esperados estimados (proxy, não xG real) ${csLh.toFixed(2).replace(".",",")}–${csLa.toFixed(2).replace(".",",")} a partir de ${csBasis}. Distribuição Poisson determinística (matriz de placares, sem simulação Monte Carlo) coloca este placar em ${idx+1}.º mais provável (${pct(sc.prob)}). As odds não definiram esta seleção; odd estimada a confirmar na casa.`;
    list.push(sel);
  });
 
@@ -646,7 +652,7 @@ function marketsFor(m){
  // contexto. Só têm fundamento forte (elegíveis nas múltiplas) quando há dados
  // de prestação das duas equipas; sem isso ficam só na análise, fundamento 1.
  const statDataOk=homeAttack!==null&&awayAttack!==null&&homeConceded!==null&&awayConceded!==null;
- const statBasis=statDataOk?`prestação recente/classificação (${m.home} marca ${homeAttack.toFixed(2)}/jogo, sofre ${homeConceded.toFixed(2)}; ${m.away} marca ${awayAttack.toFixed(2)}/jogo, sofre ${awayConceded.toFixed(2)}), xG estimado ${fit.lh.toFixed(2).replace(".",",")}–${fit.la.toFixed(2).replace(".",",")} e contexto (objetivo/rotação/ausências/calendário)`:"dados de prestação insuficientes — estimativa do modelo geral, só para análise (não entra nas múltiplas)";
+ const statBasis=statDataOk?`prestação recente/classificação (${m.home} marca ${homeAttack.toFixed(2)}/jogo, sofre ${homeConceded.toFixed(2)}; ${m.away} marca ${awayAttack.toFixed(2)}/jogo, sofre ${awayConceded.toFixed(2)}), golos esperados estimados (proxy, não xG real) ${fit.lh.toFixed(2).replace(".",",")}–${fit.la.toFixed(2).replace(".",",")} e contexto (objetivo/rotação/ausências/calendário)`:"dados de prestação insuficientes — estimativa do modelo geral, só para análise (não entra nas múltiplas)";
  const atkH=clamp(((homeAttack??fit.lh)+(awayConceded??fit.lh))/2/1.35,.55,1.7);
  const atkA=clamp(((awayAttack??fit.la)+(homeConceded??fit.la))/2/1.22,.55,1.7);
  const homeShots=clamp(11.9*atkH*(.88+.24*fair[0])+contextShift*1.1,5.5,21);
@@ -798,13 +804,13 @@ function teamHistory(team,beforeIso){
 }
 function findStanding(code,team){
  const rows=contextData.standings[code]||[],key=norm(team);
- return rows.find(r=>norm(r.team)===key)||rows.find(r=>norm(r.team).includes(key)||key.includes(norm(r.team)))||null;
+ return rows.find(r=>sameTeam(r.team,team))||null; // identidade canónica, sem substring ambígua
 }
 function injuryInfo(code,team){
  const rows=contextData.injuries[code];if(!Array.isArray(rows)||!rows.length)return null;
  const key=norm(team);let found=false;const names=[];
  rows.forEach(r=>{const name=norm(r.team?.displayName||r.team?.name||r.displayName||r.team||"");
-   if(name&&(name===key||name.includes(key)||key.includes(name))){found=true;
+   if(name&&sameTeam(r.team?.displayName||r.team?.name||r.displayName||r.team||"",team)){found=true;
      (r.injuries||r.athletes||[]).forEach(i=>{const nm=i.athlete?.displayName||i.athlete?.name||i.displayName||i.name||"";const st=i.status||i.type?.description||i.details?.type||"";if(nm)names.push(st?nm+" ("+st+")":nm)})}});
  return found?{count:names.length,names}:null; // não encontrado = sem dados, nunca "0 lesões"
 }
@@ -834,8 +840,8 @@ async function loadContext(matches){
    }).catch(()=>{}))});
  });
  jobs.push(loadExtraSources(matches));
- await Promise.allSettled(jobs);
- contextLoadedAt=new Date();setSource("Contexto ESPN (classificação/lesões/notícias)",true,"recolhido "+contextLoadedAt.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}));
+ const ctxRes=await Promise.allSettled(jobs);const ctxOk=ctxRes.filter(r=>r.status==="fulfilled").length;
+ contextLoadedAt=new Date();setSource("Contexto ESPN (classificação/lesões/notícias)",ctxOk>0,ctxOk+"/"+ctxRes.length+" pedidos OK · "+"recolhido "+contextLoadedAt.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}));
 }
 
 function cleanTeamName(x){return norm(x).replace(/\b(fc|cf|sc|ac|afc|w|women|feminino)\b/g," ").replace(/\s+/g," ").trim()}
@@ -870,7 +876,7 @@ async function loadExtraSources(matches){
  }).catch(()=>setSource(source,false))));
  const dates=[...new Set(matches.map(m=>String(m.kickoffAt).slice(0,10)))].slice(0,7);
  dates.forEach(date=>{["Soccer","Ice Hockey"].forEach(sport=>jobs.push(fetchJson(`https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${date}&s=${encodeURIComponent(sport)}`).then(d=>{
-   contextData.sportsDb[date]=[...(contextData.sportsDb[date]||[]),...(d.events||[])];setSource("TheSportsDB",true);
+   contextData.sportsDb[date]=[...(contextData.sportsDb[date]||[]),...(d.events||[])];setSource("TheSportsDB",(d.events||[]).length>0,(d.events||[]).length+" eventos");
  }).catch(()=>setSource("TheSportsDB",false))))});
  await Promise.allSettled(jobs);
 }
@@ -1607,6 +1613,173 @@ function leituraJornadaHtml(analysedList){
  ${best.length?blocks:"<p class=\"note\">Nenhum jogo analisado tem causa contextual suficiente para entrar na seleção reduzida. Não forçamos favoritos só pela odd baixa.</p>"}`;
 }
 
+// ===== Fase 9 v0.1 — motor independente (paralelo, não substitui o atual) =====
+// Probabilidades SÓ de dados desportivos pré-jogo: resultados históricos da
+// competição (ESPN), golos, casa/fora, forma ponderada no tempo, média da
+// competição e vantagem casa. Nunca recebe odds, implícitas, TipsAudit nem
+// probabilidades do motor atual — o mercado é só referência de comparação.
+const F9_VERSION="Fase9-v0.1-poisson-independente";
+const F9_SPORTS={football:{enabled:true,label:"Futebol"},hockey:{enabled:false,label:"Hóquei no gelo",reason:"sem histórico/dados adequados (GR titular, xG, back-to-back) — sem probabilidades independentes"},basketball:{enabled:false,label:"Basquetebol",reason:"sem dados suficientes nas fontes sem chave"},tennis:{enabled:false,label:"Ténis",reason:"sem dados suficientes nas fontes sem chave"}};
+let f9HistCache={};try{f9HistCache=JSON.parse(localStorage.getItem("jgFase9Hist-v1")||"{}")}catch(e){f9HistCache={}}
+function f9SaveHistCache(){try{localStorage.setItem("jgFase9Hist-v1",JSON.stringify(f9HistCache))}catch(e){}}
+function f9DateStr(d){return d.toISOString().slice(0,10).replaceAll("-","")}
+async function f9LoadLeagueHistory(code){
+ const cached=f9HistCache[code];
+ if(cached&&Date.now()-new Date(cached.updatedAt).getTime()<12*3600e3&&Array.isArray(cached.games))return cached;
+ // ESPN rejeita intervalos de datas (400); dates=AAAA devolve a época civil.
+ const years=[new Date().getUTCFullYear(),new Date().getUTCFullYear()-1];
+ let games=cached&&Array.isArray(cached.games)?cached.games:[],ok=false,err="";
+ try{
+  const byId=new Map(games.map(g=>[g.id,g]));
+  for(const y of years){
+  const d=await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${y}&limit=1000`);ok=true;
+  (d.events||[]).forEach(ev=>{
+   const comp=ev.competitions&&ev.competitions[0];if(!comp)return;
+   const st=ev.status&&ev.status.type;if(!st||!st.completed)return; // só terminados; adiados/abandonados fora
+   if(/postpon|cancel|abandon|suspend/i.test((st.name||"")+" "+(st.description||"")))return;
+   const cs=comp.competitors||[],h=cs.find(c=>c.homeAway==="home"),a=cs.find(c=>c.homeAway==="away");
+   if(!h||!a)return;const sh=Number(h.score),sa=Number(a.score);
+   if(!Number.isFinite(sh)||!Number.isFinite(sa)||sh<0||sa<0||sh>20||sa>20)return;
+   const g={id:String(ev.id||(ev.date+"|"+h.team.displayName+"|"+a.team.displayName)),date:ev.date,home:h.team.displayName,away:a.team.displayName,homeId:String(h.team.id||""),awayId:String(a.team.id||""),sh,sa,comp:code,season:(ev.season&&ev.season.year)||null};
+   byId.set(g.id,g); // deduplicação por ID do evento
+  });
+  }
+  games=[...byId.values()].sort((x,y)=>new Date(x.date)-new Date(y.date));
+ }catch(e){err=String(e&&e.message||e)}
+ const out={code,games,updatedAt:new Date().toISOString(),ok,error:err,source:"ESPN scoreboard "+code};
+ f9HistCache[code]=out;f9SaveHistCache();
+ setSource("Histórico Fase 9 ("+code+")",ok&&games.length>0,games.length+" jogos"+(err?" · "+err:""));
+ return out;
+}
+const f9SameCache=new Map();
+function f9Same(a,b){const k=a+"|"+b;if(f9SameCache.has(k))return f9SameCache.get(k);const v=sameTeam(a,b);f9SameCache.set(k,v);return v}
+function f9TeamGames(games,team,beforeMs){
+ return games.filter(g=>new Date(g.date).getTime()<beforeMs&&(f9Same(g.home,team)||f9Same(g.away,team)));
+}
+// Poisson independente: ataque/defesa casa/fora com regressão à média da
+// competição, ponderação temporal (meia-vida 90 dias) e shrinkage por amostra.
+function f9Predict(games,home,away,kickoffIso){
+ const before=new Date(kickoffIso).getTime();
+ const past=games.filter(g=>new Date(g.date).getTime()<before);
+ const hg=f9TeamGames(past,home,before),ag=f9TeamGames(past,away,before);
+ const sample={comp:past.length,home:hg.length,away:ag.length,
+   homeHome:hg.filter(g=>f9Same(g.home,home)).length,homeAway:hg.filter(g=>f9Same(g.away,home)).length,
+   awayHome:ag.filter(g=>f9Same(g.home,away)).length,awayAway:ag.filter(g=>f9Same(g.away,away)).length};
+ if(past.length<30||hg.length<8||ag.length<8)return{ok:false,reason:"dados insuficientes",sample};
+ const w=g=>Math.pow(.5,Math.max(0,(before-new Date(g.date).getTime())/864e5)/90);
+ let sw=0,shg=0,sag=0;past.forEach(g=>{const x=w(g);sw+=x;shg+=x*g.sh;sag+=x*g.sa});
+ const muH=shg/sw,muA=sag/sw; // média casa/fora da competição (vantagem casa incluída)
+ const rate=(list,team,venue)=>{ // venue: "home"|"away"|null
+   let W=0,GF=0,GA=0,n=0;
+   list.forEach(g=>{const isH=f9Same(g.home,team);if(venue==="home"&&!isH)return;if(venue==="away"&&isH)return;
+     const x=w(g);W+=x;n++;GF+=x*(isH?g.sh:g.sa);GA+=x*(isH?g.sa:g.sh)});
+   return{W,GF,GA,n}};
+ const shrink=(r,muFor,muAgainst,k)=>({att:(r.GF+k*muFor)/(r.W+k)/muFor,def:(r.GA+k*muAgainst)/(r.W+k)/muAgainst,n:r.n,W:r.W});
+ const K=6; // pseudo-jogos de regressão à média
+ const hHome=shrink(rate(hg,home,"home"),muH,muA,K),hAll=shrink(rate(hg,home,null),(muH+muA)/2,(muH+muA)/2,K);
+ const aAway=shrink(rate(ag,away,"away"),muA,muH,K),aAll=shrink(rate(ag,away,null),(muH+muA)/2,(muH+muA)/2,K);
+ // mistura casa/fora específico + geral conforme amostra específica
+ const mix=(spec,all)=>{const t=spec.W/(spec.W+4);return{att:spec.att*t+all.att*(1-t),def:spec.def*t+all.def*(1-t)}};
+ const H=mix(hHome,hAll),A=mix(aAway,aAll);
+ const lh=Math.min(4.5,Math.max(.15,muH*H.att*A.def)),la=Math.min(4.5,Math.max(.12,muA*A.att*H.def));
+ const mx=scoreMatrix(lh,la);let p1=0,pX=0,p2=0,over=0,btts=0;
+ mx.forEach((row,h)=>row.forEach((p,a)=>{if(h>a)p1+=p;else if(h===a)pX+=p;else p2+=p;if(h+a>2)over+=p;if(h>0&&a>0)btts+=p}));
+ const tot=p1+pX+p2;
+ const quality=Math.min(1,Math.min(hg.length,ag.length)/20)*.6+Math.min(1,past.length/200)*.4;
+ return{ok:true,lh,la,p1:p1/tot,pX:pX/tot,p2:p2/tot,over25:over,under25:1-over,btts,sample,muH,muA,quality,
+   uncertainty:Math.min(.18,.04+.10*(1-quality))};
+}
+function f9LoadRecords(){try{const h=JSON.parse(localStorage.getItem("jgFase9")||"[]");return Array.isArray(h)?h:[]}catch(e){return[]}}
+function f9RecordHash(x){const o={};["id","gameId","recordedAtUTC","kickoff","comp","home","away","probs","modelVersion","sample","dataSource","dataUpdatedAt"].forEach(k=>o[k]=x[k]===undefined?null:x[k]);return fnv1a64(JSON.stringify(o))}
+function f9Record(m,pred,marketProbs,currentProbs){
+ if(!pred.ok||new Date(m.kickoffAt).getTime()<=Date.now())return;
+ const recs=f9LoadRecords(),id="f9|"+m.id+"|"+String(m.kickoffAt).slice(0,10);
+ if(recs.some(x=>x.id===id))return; // imutável: nunca sobrescrever
+ const rec={id,gameId:String(m.id),recordedAtUTC:new Date().toISOString(),kickoff:m.kickoffAt,comp:m.leagueLabel,compCode:leagueCode(m),
+  home:m.home,away:m.away,modelVersion:F9_VERSION,sample:pred.sample,quality:pred.quality,uncertainty:pred.uncertainty,
+  probs:{p1:pred.p1,pX:pred.pX,p2:pred.p2,over25:pred.over25,under25:pred.under25,btts:pred.btts,lh:pred.lh,la:pred.la},
+  marketNoMargin:marketProbs,currentModel:currentProbs,
+  dataSource:"ESPN histórico "+leagueCode(m),dataUpdatedAt:(f9HistCache[leagueCode(m)]||{}).updatedAt||null,result:null,events:[{type:"recorded",atUTC:new Date().toISOString()}]};
+ rec.hash=f9RecordHash(rec);recs.push(rec);
+ try{localStorage.setItem("jgFase9",JSON.stringify(recs.slice(-5000)))}catch(e){}
+}
+function f9Settle(){
+ const recs=f9LoadRecords();let changed=false;
+ recs.forEach(x=>{if(x.result)return;const m=allMatches.find(z=>z.status==="FT"&&sameTeam(z.home,x.home)&&sameTeam(z.away,x.away)&&Math.abs(new Date(z.kickoffAt)-new Date(x.kickoff))<3*864e5);
+  if(m&&Number.isFinite(m.scoreH)&&Number.isFinite(m.scoreA)){x.result={sh:m.scoreH,sa:m.scoreA};x.events.push({type:"result",atUTC:new Date().toISOString(),sh:m.scoreH,sa:m.scoreA});changed=true}});
+ if(changed)try{localStorage.setItem("jgFase9",JSON.stringify(recs))}catch(e){}
+ return recs;
+}
+function f9Metrics(rows){ // rows: {p,y}
+ if(!rows.length)return null;
+ const brier=rows.reduce((t,r)=>t+Math.pow(r.p-r.y,2),0)/rows.length;
+ const ll=-rows.reduce((t,r)=>{const q=Math.min(.999,Math.max(.001,r.p));return t+(r.y?Math.log(q):Math.log(1-q))},0)/rows.length;
+ const se=Math.sqrt(rows.reduce((t,r)=>t+Math.pow(Math.pow(r.p-r.y,2)-brier,2),0)/Math.max(1,rows.length-1)/rows.length);
+ return{n:rows.length,brier,ll,ci:[brier-1.96*se,brier+1.96*se]};
+}
+function f9ValidationHtml(){
+ const recs=f9Settle().filter(x=>x.result);
+ if(!recs.length)return `<p class="note">Validação prospetiva Fase 9: 0 previsões liquidadas ainda — sem conclusão. Amostra começa agora.</p>`;
+ const sets={ind:[],mkt:[],cur:[]};
+ recs.forEach(x=>{const y1=x.result.sh>x.result.sa?1:0,yX=x.result.sh===x.result.sa?1:0,y2=x.result.sh<x.result.sa?1:0,yO=x.result.sh+x.result.sa>2?1:0;
+  [[x.probs.p1,y1],[x.probs.pX,yX],[x.probs.p2,y2],[x.probs.over25,yO]].forEach(([p,y])=>sets.ind.push({p,y}));
+  if(x.marketNoMargin)[[x.marketNoMargin[0],y1],[x.marketNoMargin[1],yX],[x.marketNoMargin[2],y2]].forEach(([p,y])=>sets.mkt.push({p,y}));
+  if(x.currentModel)[[x.currentModel[0],y1],[x.currentModel[1],yX],[x.currentModel[2],y2]].forEach(([p,y])=>sets.cur.push({p,y}));});
+ const line=(name,rows)=>{const m=f9Metrics(rows);return m?`${name}: n=${m.n} observações · Brier ${m.brier.toFixed(3)} (IC95% ${m.ci[0].toFixed(3)}–${m.ci[1].toFixed(3)}) · Log Loss ${m.ll.toFixed(3)}`:`${name}: sem dados`};
+ return `<p class="note"><strong>Validação prospetiva Fase 9</strong> (${recs.length} jogos liquidados; amostras 1X2+Over não são independentes entre si):<br>${line("Independente",sets.ind)}<br>${line("Mercado sem margem",sets.mkt)}<br>${line("Motor atual",sets.cur)}<br>Amostra pequena não prova superioridade nem rentabilidade.</p>`;
+}
+// Walk-forward cronológico offline sobre o histórico em cache: cada jogo é
+// previsto só com jogos anteriores da mesma competição. Sem divisão aleatória.
+function f9WalkForward(code){
+ const games=((f9HistCache[code]||{}).games||[]).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const rows={p1:[],pX:[],p2:[],over25:[],btts:[]};let used=0;
+ games.forEach((g,i)=>{if(i<30)return;const pred=f9Predict(games.slice(0,i),g.home,g.away,g.date);if(!pred.ok)return;used++;
+  rows.p1.push({p:pred.p1,y:g.sh>g.sa?1:0});rows.pX.push({p:pred.pX,y:g.sh===g.sa?1:0});rows.p2.push({p:pred.p2,y:g.sh<g.sa?1:0});
+  rows.over25.push({p:pred.over25,y:g.sh+g.sa>2?1:0});rows.btts.push({p:pred.btts,y:g.sh>0&&g.sa>0?1:0});});
+ return{used,rows};
+}
+async function fase9Run(matches,analysedList){
+ const el=$("fase9Panel");if(!el)return;
+ const foot=matches.filter(m=>m.sport!=="hockey"&&leagueCode(m));
+ const codes=[...new Set(foot.map(leagueCode))].slice(0,12);
+ el.innerHTML=`<div class="card"><h3>FASE 9 — MODELO INDEPENDENTE <span class="meta">${F9_VERSION}</span></h3><p class="note">A recolher histórico desportivo ESPN (${codes.length} competições)…</p></div>`;
+ await Promise.allSettled(codes.map(f9LoadLeagueHistory));
+ const rows=[],opps=[];
+ foot.slice(0,40).forEach(m=>{
+  const hist=f9HistCache[leagueCode(m)];const games=hist?hist.games:[];
+  const pred=f9Predict(games,m.home,m.away,m.kickoffAt);
+  const mkt=marketNoMarginProbabilities(m);
+  const cur=(()=>{const x=analysedList.find(z=>z.match===m);if(!x)return null;
+    const s1=x.selections.find(s=>s.market==="1X2"&&s.label.startsWith("1 ·")),sx=x.selections.find(s=>s.market==="1X2"&&s.label.startsWith("X ·")),s2=x.selections.find(s=>s.market==="1X2"&&s.label.startsWith("2 ·"));
+    return s1&&sx&&s2?[s1.prob,sx.prob,s2.prob]:null})();
+  if(pred.ok)f9Record(m,pred,mkt,cur);
+  // Oportunidade: só odd Betclic PT real, EV>0 mesmo no limite inferior da incerteza
+  if(pred.ok&&m.oddsProvider==="Betclic PT · real"){
+   [[pred.p1,m.oddsHome,"1 · "+m.home],[pred.pX,m.oddsDraw,"X · Empate"],[pred.p2,m.oddsAway,"2 · "+m.away]].forEach(([p,o,label])=>{
+    if(o>1.15&&(p-pred.uncertainty)*o-1>0)opps.push({label,match:m.home+" x "+m.away,p,o,ev:p*o-1,evLo:(p-pred.uncertainty)*o-1});});
+   const oOver=m.betclicMarkets?m.betclicMarkets[norm("Mais de 2,5 golos")]:null,oUnder=m.betclicMarkets?m.betclicMarkets[norm("Menos de 2,5 golos")]:null;
+   [[pred.over25,oOver,"Mais de 2,5 golos"],[pred.under25,oUnder,"Menos de 2,5 golos"]].forEach(([p,o,label])=>{
+    if(o>1.15&&(p-pred.uncertainty)*o-1>0)opps.push({label,match:m.home+" x "+m.away,p,o,ev:p*o-1,evLo:(p-pred.uncertainty)*o-1});});
+  }
+  rows.push({m,pred,mkt,cur,updated:hist?hist.updatedAt:null});
+ });
+ const fmt3=a=>a?a.map(v=>pct(v)).join(" / "):"sem dados";
+ const body=rows.map(({m,pred,mkt,cur,updated})=>`<tr><td><strong>${esc(m.home)} x ${esc(m.away)}</strong><br><span class="meta">${esc(m.leagueLabel)} · ${fmtTime(m.kickoffAt)}</span></td>${
+  pred.ok?`<td><strong>${fmt3([pred.p1,pred.pX,pred.p2])}</strong><br><span class="meta">+2,5 ${pct(pred.over25)} · ambas ${pct(pred.btts)} · golos esp. ${pred.lh.toFixed(2)}–${pred.la.toFixed(2)}</span></td>
+  <td>${fmt3(mkt)}${mkt&&pred?`<br><span class="meta">dif. casa ${((pred.p1-mkt[0])*100>=0?"+":"")+((pred.p1-mkt[0])*100).toFixed(1)} pp</span>`:""}</td>
+  <td>${fmt3(cur)}</td>
+  <td><span class="meta">hist. competição ${pred.sample.comp} · ${esc(m.home)} ${pred.sample.home} (${pred.sample.homeHome} casa/${pred.sample.homeAway} fora) · ${esc(m.away)} ${pred.sample.away} (${pred.sample.awayHome} casa/${pred.sample.awayAway} fora) · qualidade ${Math.round(pred.quality*100)}/100 · incerteza ±${pct(pred.uncertainty)} · dados ESPN até ${updated?esc(String(updated).slice(0,16).replace("T"," ")):"—"}</span></td>`
+  :`<td colspan="4"><span class="meta">dados insuficientes (competição ${pred.sample.comp}/30 · ${esc(m.home)} ${pred.sample.home}/8 · ${esc(m.away)} ${pred.sample.away}/8) — sem probabilidade fabricada</span></td>`}</tr>`).join("");
+ const wf=codes.map(c=>{const r=f9WalkForward(c);if(!r.used)return"";const m1=f9Metrics(r.rows.p1),mo=f9Metrics(r.rows.over25);
+  return `${esc(leagueNames[c]||c)}: ${r.used} jogos walk-forward · Brier 1 ${m1.brier.toFixed(3)} (IC95% ${m1.ci[0].toFixed(3)}–${m1.ci[1].toFixed(3)}) · Brier +2,5 ${mo.brier.toFixed(3)}`}).filter(Boolean).join("<br>");
+ el.innerHTML=`<div class="card"><h3>FASE 9 — MODELO INDEPENDENTE <span class="meta">${F9_VERSION} · paralelo, não substitui o motor atual</span></h3>
+ <p class="note">Probabilidades só de resultados históricos da competição (ESPN), casa/fora, forma ponderada e média da competição. <strong>Odds, mercado, TipsAudit e motor atual não entram no cálculo</strong> — mercado sem margem é só referência. Mercados: 1X2, Mais/Menos 2,5, Ambas marcam. NHL/basquetebol/ténis: arquitetura separada, sem probabilidades independentes sem dados adequados. Limitações: sem onzes/lesões/xG real; nomes de equipas casados por identidade canónica; histórico ESPN pode ter falhas de cobertura.</p>
+ <table><thead><tr><th>Jogo</th><th>Independente 1/X/2</th><th>Mercado sem margem</th><th>Motor atual</th><th>Amostra/qualidade</th></tr></thead><tbody>${body||"<tr><td>Sem jogos de futebol com competição identificada.</td></tr>"}</tbody></table>
+ <p class="note"><strong>Oportunidades Fase 9:</strong> ${opps.length?opps.map(o=>`${esc(o.label)} (${esc(o.match)}) prob. ${pct(o.p)} odd Betclic ${odd(o.o)} EV ${(o.ev*100).toFixed(1)}% (limite inferior ${(o.evLo*100).toFixed(1)}%)`).join(" · "):"Sem oportunidades fundamentadas (EV positivo após incerteza, só odd Betclic PT real)."}</p>
+ ${wf?`<p class="note"><strong>Walk-forward cronológico</strong> (só jogos anteriores a cada previsão; parâmetros fixos, sem ajuste ao teste):<br>${wf}</p>`:""}
+ ${f9ValidationHtml()}</div>`;
+}
+
 async function analyseSelected(){try{
  const scope=norm($("search").value)?visibleMatches():dayMatches();
  // Fase 2: analisar TODOS os jogos disponíveis do período, independentemente
@@ -1618,6 +1791,7 @@ async function analyseSelected(){try{
  try{await Promise.race([loadContext(matches),new Promise(r=>setTimeout(r,9000))])}catch(e){}
  matches.forEach(m=>{m._factors=null});
  analysed=matches.map(m=>({match:m,selections:marketsFor(m),factors:automaticFactors(m)}));analysedDay=$("day").value;
+ try{await Promise.race([fase9Run(matches,analysed),new Promise(r=>setTimeout(r,20000))])}catch(e){const fe=$("fase9Panel");if(fe)fe.innerHTML="<div class=\"card\"><h3>FASE 9 — MODELO INDEPENDENTE</h3><p class=\"note\">Falha na recolha histórica: "+esc(e&&e.message||e)+" — sem probabilidades fabricadas.</p></div>"}
  renderGames();
  const all=analysed.flatMap(x=>x.selections);
  const real=all.filter(s=>s.real).sort((a,b)=>b.edge-a.edge);
@@ -1661,7 +1835,7 @@ async function analyseSelected(){try{
   mx.forEach((row,h)=>row.forEach((pr,a)=>{if(h>a)hw+=pr;else if(h===a)dr+=pr;else aw+=pr;if(h>0&&a>0)btts+=pr}));
   ht.forEach((row,h)=>row.forEach((pr,a)=>{if(h===a)htd+=pr;if(h<a)cb+=pr*hw;if(a<h)cb+=pr*aw}));
   const tot=hw+dr+aw;return{lh,la,hw:hw/tot,dr:dr/tot,aw:aw/tot,btts,htd,cb}})();
- const evaluation=isHockey?`<p class="note"><strong>Avaliação avançada (hóquei):</strong> golos esperados ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · distribuição Poisson (equivalente a Monte Carlo 10.000) (tempo regulamentar Poisson): casa ${pct(sim.hw)} / empate ${pct(sim.dr)} (decide-se em OT/shootout) / visitante ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)}. Critérios: forma/% de pontos, objetivo playoff/seed, back-to-back e rotação de guarda-redes, viagem/fuso, lesões ESPN, casa/fora, ataque vs defesa e notícias públicas. ⚠ NHL tem variância alta: favorito a ~1,50 não é seleção segura por si; NHL só entra na Segura com critérios estritos (contexto ≥65, apoio ≥+0,40, zero alertas de B2B/jogo amanhã/viagem/lesões, confiança média-alta, máximo 1), probabilidade do vencedor tem teto de 68% e o guarda-redes titular não está confirmado na fonte.</p>`:`<p class="note"><strong>Avaliação avançada:</strong> xG estimado ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · distribuição Poisson (equivalente a Monte Carlo 10.000): 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)} · empate ao intervalo ${pct(sim.htd)} · virada ${pct(sim.cb)}. Critérios aplicados: xG/xGA e qualidade de oportunidades (proxy por golos/remates estimados), evolução 5 jogos, tática/encaixe, jogadores/ausências quando há dados, psicologia/objetivo, mercado/Moneyway vs probabilidade estimada e critérios específicos por mercado. Sem dados fiáveis de xG individual, minutos ou odds de abertura, esses pontos ficam neutros e não são inventados.</p>`;
+ const evaluation=isHockey?`<p class="note"><strong>Avaliação avançada (hóquei):</strong> golos esperados ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · distribuição Poisson determinística (matriz de placares, sem simulação Monte Carlo) (tempo regulamentar Poisson): casa ${pct(sim.hw)} / empate ${pct(sim.dr)} (decide-se em OT/shootout) / visitante ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)}. Critérios: forma/% de pontos, objetivo playoff/seed, back-to-back e rotação de guarda-redes, viagem/fuso, lesões ESPN, casa/fora, ataque vs defesa e notícias públicas. ⚠ NHL tem variância alta: favorito a ~1,50 não é seleção segura por si; NHL só entra na Segura com critérios estritos (contexto ≥65, apoio ≥+0,40, zero alertas de B2B/jogo amanhã/viagem/lesões, confiança média-alta, máximo 1), probabilidade do vencedor tem teto de 68% e o guarda-redes titular não está confirmado na fonte.</p>`:`<p class="note"><strong>Avaliação avançada:</strong> golos esperados estimados (proxy, não xG real) ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} · distribuição Poisson determinística (matriz de placares, sem simulação Monte Carlo): 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)} · ambas marcam ${pct(sim.btts)} · empate ao intervalo ${pct(sim.htd)} · virada ${pct(sim.cb)}. Critérios aplicados: golos esperados proxy e qualidade de oportunidades estimada (não é xG real), evolução 5 jogos, tática/encaixe, jogadores/ausências quando há dados, psicologia/objetivo, mercado/Moneyway vs probabilidade estimada e critérios específicos por mercado. Sem dados fiáveis de xG individual, minutos ou odds de abertura, esses pontos ficam neutros e não são inventados.</p>`;
  const conclusion=top?`<p class="note"><strong>Conclusão JG:</strong> seleção mais fundamentada: <strong>${esc(top.label)}</strong> (${pct(top.prob)}, odd ${odd(top.odd)}). Fundamento: ${esc(top.rationale||"desempenho e contexto")}.</p>`:"";
  const fd=n=>{const f=x.factors.find(f=>f.name===n);return f?esc(f.detail):"sem dados"};
  const hi2=injuryCount(leagueCode(m),m.home),ai2=injuryCount(leagueCode(m),m.away);
@@ -1670,7 +1844,7 @@ async function analyseSelected(){try{
  const missing=[];if(!hs||!as)missing.push("classificação completa");if(hi2===null||ai2===null)missing.push("lesões/castigos fiáveis");if(!mw)missing.push("Moneyway");if(!h2h.length)missing.push("H2H recente");missing.push("xG real/remates por jogador","onzes confirmados","odds de abertura/movimento");
  const deep=`<h4>Relatório profundo</h4>`
  +sec("Forma 5/10 e casa/fora",`Últimos 5 na fonte: ${esc(m.home)} ${hh.wins}V-${hh.draws}E-${hh.losses}D, ${fmt(hh.ppg)} pts/jogo, casa ${fmt(hh.homePpg)} pts/jogo · ${esc(m.away)} ${ah.wins}V-${ah.draws}E-${ah.losses}D, ${fmt(ah.ppg)} pts/jogo, fora ${fmt(ah.awayPpg)} pts/jogo. Forma 10 jogos: sem dados completos na fonte (só últimos 5 fiáveis). ${fd("Desempenho casa/fora")}`)
- +sec("Ataque/defesa, xG e qualidade de oportunidades",`xG estimado ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} (proxy Poisson de golos/forma, não xG real de remates — sem dados de xG/remates por jogador). ${fd("Ataque vs defesa")} ${fd("Consistência defensiva")} Ambas marcam recentes: ${hh.btts===null?"sem dados":pct(hh.btts)} vs ${ah.btts===null?"sem dados":pct(ah.btts)}; baliza a zero: ${hh.clean===null?"sem dados":pct(hh.clean)} vs ${ah.clean===null?"sem dados":pct(ah.clean)}.`)
+ +sec("Ataque/defesa, xG e qualidade de oportunidades",`golos esperados estimados (proxy, não xG real) ${sim.lh.toFixed(2).replace(".",",")}–${sim.la.toFixed(2).replace(".",",")} (proxy Poisson de golos/forma, não xG real de remates — sem dados de xG/remates por jogador). ${fd("Ataque vs defesa")} ${fd("Consistência defensiva")} Ambas marcam recentes: ${hh.btts===null?"sem dados":pct(hh.btts)} vs ${ah.btts===null?"sem dados":pct(ah.btts)}; baliza a zero: ${hh.clean===null?"sem dados":pct(hh.clean)} vs ${ah.clean===null?"sem dados":pct(ah.clean)}.`)
  +sec("Comportamento por períodos",`Empate ao intervalo (simulação): ${pct(sim.htd)} · virada: ${pct(sim.cb)} · ambas marcam: ${pct(sim.btts)}. Marcar primeiro/sofrer depois de marcar: sem dados por período na fonte — não inventado; leitura só pela simulação de golos esperados por parte.`)
  +sec("Tática e encaixe",fd("Encaixe tático")+" Sistemas/formações e pressão: sem dados fiáveis na fonte.")
  +sec("Jogadores, ausências e impacto",`${fd("Lesões e suspensões")} Ausências registadas: casa ${hi2===null?"sem dados":hi2} · visitante ${ai2===null?"sem dados":ai2}. Impacto individual/minutos acumulados: sem dados — confirmar onzes oficiais antes do jogo. ${fd("Sinais insider / notícias públicas")}`)
@@ -1737,7 +1911,7 @@ function buildBackup(){
  const fileHash=fnv1a64(predictions.map(x=>x.hash).join("|"));
  return {format:"jg-tips-backup",backupVersion:BACKUP_VERSION,exportedAtUTC:new Date().toISOString(),modelVersion:MODEL_VERSION,
   protocol:"Modelos só mudam com nova versão identificável; previsões falhadas nunca apagadas; resultados são eventos novos.",
-  predictions,backupLog:loadBackupLog(),
+  predictions,backupLog:loadBackupLog(),fase9:(()=>{try{return JSON.parse(localStorage.getItem("jgFase9")||"[]")}catch(e){return[]}})(),
   integrity:{algorithm:"FNV-1a-64 checksum (deteta alterações; não é assinatura criptográfica)",recordCount:predictions.length,fileHash}};
 }
 function importBackupData(data){
@@ -1766,6 +1940,7 @@ function importBackupData(data){
   h.push(rec);byKey.set(rec.key,rec);byId.set(rec.id,rec);added++;
  });
  saveHistory(h);
+ if(data&&Array.isArray(data.fase9)){const cur=f9LoadRecords(),ids=new Set(cur.map(x=>x.id));data.fase9.forEach(x=>{if(x&&x.id&&!ids.has(x.id)&&(!x.hash||x.hash===f9RecordHash(x))){cur.push(x);ids.add(x.id)}});try{localStorage.setItem("jgFase9",JSON.stringify(cur.slice(-5000)))}catch(e){}}
  const fileHash=(data&&data.integrity&&data.integrity.fileHash)||fnv1a64(list.map(x=>x.hash||"").join("|"));
  logBackup("import",version,h.length,fileHash);
  return {added,duplicates,conflicts,invalid,eventsMerged,total:h.length,version};
