@@ -170,7 +170,7 @@ table{font-size:12px}th,td{padding:7px 4px}
 <p class="note">Motor de inteligência: cada seleção passa auditoria (dados suficientes/atualizados, fontes fiáveis, modelos concordam, probabilidade &gt; implícita, EV positivo, riscos, odd verificável). <strong>Zero apostas fundamentadas é melhor que dez palpites.</strong> Probabilidade alta ≠ valor alto. Moneyway/consenso: só apoio peso baixo. Basquetebol/ténis: <strong>sem dados</strong> reais suficientes nas fontes sem chave — módulo desligado, nada inventado.</p>
 <div id="opportunitiesList"><p>Analisa jogos primeiro (passo 2).</p></div></div></section>
 <section id="tab-history" class="hidden"><div class="card"><h2>Histórico e desempenho</h2>
-<p class="note"><strong>Fase 5 — registo prospetivo.</strong> Ao analisar, todas as previsões 1X2 e Mais/Menos de 2,5 golos de jogos ainda não começados são registadas com data/hora exatas, versão do modelo, casa/fonte e odd real ou estimada rotulada — nunca alteradas retroativamente nem apagadas por falharem (só resultado e odd de fecho são acrescentados depois). Categorias: A estatísticas (todas) · B valor (EV&gt;0 só com odd real) · C sem valor. Registo neste aparelho (localStorage), exportável em JSON; não é servidor — se limpares os dados do browser, perde-se. Rentabilidade não se declara com amostras pequenas.</p><button class="secondary" id="exportHistory" type="button">Exportar registo prospetivo (JSON)</button>
+<p class="note"><strong>Fase 5.1 — registo prospetivo protegido.</strong> Cada previsão tem ID único, timestamp UTC, versão do modelo, probabilidade, mercado, odd, fonte, estado pré-jogo e hash de integridade; resultados/odd de fecho entram como eventos novos, sem reescrever o original. Backup JSON completo com verificação de hash, importação sem duplicados e registo de versões de backup. Persistência central gratuita foi avaliada: GitHub exigiria token no frontend (inseguro em repo público) e Supabase exigiria conta/projeto teu + políticas anti-spam — por isso mantém-se local neste aparelho com backups verificáveis; exporta regularmente.  Ao analisar, todas as previsões 1X2 e Mais/Menos de 2,5 golos de jogos ainda não começados são registadas com data/hora exatas, versão do modelo, casa/fonte e odd real ou estimada rotulada — nunca alteradas retroativamente nem apagadas por falharem (só resultado e odd de fecho são acrescentados depois). Categorias: A estatísticas (todas) · B valor (EV&gt;0 só com odd real) · C sem valor. Registo neste aparelho (localStorage), exportável em JSON; não é servidor — se limpares os dados do browser, perde-se. Rentabilidade não se declara com amostras pequenas.</p><button class="secondary" id="exportHistory" type="button">Exportar backup completo (JSON)</button> <button class="secondary" id="importHistoryBtn" type="button">Importar backup</button> <input type="file" id="importHistoryFile" accept="application/json,.json" class="hidden"> <button class="secondary" id="verifyHistory" type="button">Verificar integridade</button><p class="note" id="backupStatus"></p><div id="backupInfo"></div>
 <div id="historyPanel"><p>Sem dados ainda.</p></div></div></section>
 </main>
 
@@ -1539,6 +1539,85 @@ function sameSelectionFixture(a,b){
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 function loadHistory(){try{const h=JSON.parse(localStorage.getItem("jgHistory")||"[]");return Array.isArray(h)?h.filter(x=>x&&typeof x==="object"):[]}catch(e){return[]}}
+// ===== Fase 5.1: integridade, backup e recuperação =====
+// Hash FNV-1a 64-bit: checksum para detetar alterações/edições nos registos
+// exportados. Não é assinatura criptográfica nem prova de autoria.
+const BACKUP_VERSION=2;
+const ORIGINAL_FIELDS=["id","key","match","label","prob","odd","market","league","sport","real","bookmaker","source","recordedAt","timestampUTC","kickoff","modelVersion","category","ev","implied","noMarginProb","matchState"];
+function fnv1a64(str){let h=14695981039346656037n;const prime=1099511628211n,mask=(1n<<64n)-1n;for(let i=0;i<str.length;i++){h^=BigInt(str.charCodeAt(i));h=(h*prime)&mask}return h.toString(16).padStart(16,"0")}
+function canonicalOriginal(x){const o={};ORIGINAL_FIELDS.forEach(k=>o[k]=x[k]===undefined?null:x[k]);return JSON.stringify(o)}
+function recordHash(x){return fnv1a64(canonicalOriginal(x))}
+function ensureRecord(x){
+ if(!x.id)x.id="jg-"+fnv1a64(String(x.key||"")+"|"+String(x.recordedAt||"")+"|"+String(x.match||"")+"|"+String(x.label||""));
+ if(!x.timestampUTC)x.timestampUTC=x.recordedAt||null;
+ if(!x.source)x.source=x.bookmaker||(x.real?"real":"estimada");
+ if(!x.bookmaker)x.bookmaker=x.source;
+ if(!x.matchState)x.matchState="pre-jogo";
+ if(!x.modelVersion)x.modelVersion="anterior à Fase 5 (sem versão registada)";
+ if(!Array.isArray(x.events))x.events=[];
+ if(!x.events.some(e=>e&&e.type==="recorded"))x.events.unshift({type:"recorded",atUTC:x.timestampUTC});
+ if(x.result!==null&&x.result!==undefined&&!x.events.some(e=>e&&e.type==="result"))x.events.push({type:"result",atUTC:null,result:x.result,migrated:true});
+ if(x.closingOdd>1&&!x.events.some(e=>e&&e.type==="closingOdd"))x.events.push({type:"closingOdd",atUTC:x.closingAt||null,closingOdd:x.closingOdd,migrated:true});
+ if(x.result===undefined)x.result=null;
+ if(x.closingOdd===undefined)x.closingOdd=null;
+ if(!x.hash)x.hash=recordHash(x);
+ return x;
+}
+function verifyRecord(x){return !x.hash||x.hash===recordHash(x)}
+function saveHistory(h){try{localStorage.setItem("jgHistory",JSON.stringify(h.slice(-5000)))}catch(e){}}
+function loadBackupLog(){try{const v=JSON.parse(localStorage.getItem("jgBackupLog")||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
+function logBackup(action,version,count,hash){try{const log=loadBackupLog();log.push({atUTC:new Date().toISOString(),action,backupVersion:version,records:count,fileHash:hash});localStorage.setItem("jgBackupLog",JSON.stringify(log.slice(-50)))}catch(e){}}
+function buildBackup(){
+ const predictions=loadHistory().map(x=>ensureRecord({...x,events:Array.isArray(x.events)?[...x.events]:[]}));
+ const fileHash=fnv1a64(predictions.map(x=>x.hash).join("|"));
+ return {format:"jg-tips-backup",backupVersion:BACKUP_VERSION,exportedAtUTC:new Date().toISOString(),modelVersion:MODEL_VERSION,
+  protocol:"Modelos só mudam com nova versão identificável; previsões falhadas nunca apagadas; resultados são eventos novos.",
+  predictions,backupLog:loadBackupLog(),
+  integrity:{algorithm:"FNV-1a-64 checksum (deteta alterações; não é assinatura criptográfica)",recordCount:predictions.length,fileHash}};
+}
+function importBackupData(data){
+ const list=Array.isArray(data)?data:(data&&Array.isArray(data.predictions)?data.predictions:null);
+ if(!list)throw new Error("formato não reconhecido");
+ const version=(data&&data.backupVersion)||1;
+ const h=loadHistory().map(ensureRecord);
+ const byKey=new Map(h.map(x=>[x.key,x])),byId=new Map(h.map(x=>[x.id,x]));
+ const seenFile=new Set();let added=0,duplicates=0,conflicts=0,invalid=0,eventsMerged=0;
+ list.forEach(raw=>{
+  if(!raw||typeof raw!=="object"||!raw.match||!raw.label||!Number.isFinite(Number(raw.prob))||!raw.kickoff){invalid++;return}
+  const rec=ensureRecord({...raw,events:Array.isArray(raw.events)?raw.events.map(e=>({...e})):[]});
+  if(raw.hash&&raw.hash!==recordHash(rec)){invalid++;return} // alterado depois de exportado
+  const fileKey=rec.id+"|"+rec.key;
+  if(seenFile.has(fileKey)){duplicates++;return}seenFile.add(fileKey);
+  const existing=byId.get(rec.id)||byKey.get(rec.key);
+  if(existing){
+   if(existing.hash!==rec.hash){conflicts++;return} // original diferente: nunca sobrescrever
+   duplicates++;
+   const known=new Set(existing.events.map(e=>JSON.stringify(e)));
+   rec.events.forEach(e=>{const k=JSON.stringify(e);if(!known.has(k)){existing.events.push(e);known.add(k);eventsMerged++;
+     if(e.type==="result"&&existing.result===null)existing.result=e.result;
+     if(e.type==="closingOdd"&&!(existing.closingOdd>1)){existing.closingOdd=e.closingOdd;existing.closingAt=e.atUTC}}});
+   return;
+  }
+  h.push(rec);byKey.set(rec.key,rec);byId.set(rec.id,rec);added++;
+ });
+ saveHistory(h);
+ const fileHash=(data&&data.integrity&&data.integrity.fileHash)||fnv1a64(list.map(x=>x.hash||"").join("|"));
+ logBackup("import",version,h.length,fileHash);
+ return {added,duplicates,conflicts,invalid,eventsMerged,total:h.length,version};
+}
+function integrityReport(){
+ const h=loadHistory().map(ensureRecord);const keys=new Set(),ids=new Set();let dup=0,bad=0;
+ h.forEach(x=>{if(keys.has(x.key)||ids.has(x.id))dup++;keys.add(x.key);ids.add(x.id);if(!verifyRecord(x))bad++});
+ return {total:h.length,bad,dup};
+}
+function renderBackupInfo(){
+ const el=$("backupInfo");if(!el)return;
+ const log=loadBackupLog(),lastExport=[...log].reverse().find(x=>x.action==="export");
+ const n=loadHistory().length;
+ const warn=n&&(!lastExport||Date.now()-new Date(lastExport.atUTC).getTime()>7*864e5);
+ el.innerHTML=`<p class="note">Backup: ${lastExport?("última exportação "+esc(lastExport.atUTC)+" (versão "+esc(String(lastExport.backupVersion))+")"):"nenhuma exportação registada neste aparelho"}${warn?" · ⚠ exporta um backup para não perderes o histórico":""} · versões de backup registadas: ${log.length?log.slice(-5).map(x=>esc(x.action)+" v"+esc(String(x.backupVersion))+" "+esc(String(x.atUTC).slice(0,10))).join(" · "):"nenhuma"}.</p>`;
+}
+
 
 const MODEL_VERSION="JG-fase4-2026.12 (1X2+Over2.5 validados; Platt>65%; Ambas marcam sem recomendação)";
 // Fase 5: registo prospetivo imutável. Só mercados validados (1X2, +/-2,5),
@@ -1559,7 +1638,10 @@ function recordProspective(){
      bookmaker:real?(sel.oddSource||"real"):"estimada (sem EV real)",recordedAt:new Date(now).toISOString(),kickoff:sel.kickoff,
      modelVersion:MODEL_VERSION,category:ev!==null&&ev>0?"B":"C",ev,
      implied:o>1?1/o:null,noMarginProb:complete&&idx>=0?(1/[m.oddsHome,m.oddsDraw,m.oddsAway][idx])/overround:null,
-     result:null,closingOdd:null,closingAt:null});
+     source:real?(sel.oddSource||"real"):"estimada",matchState:"pre-jogo",
+     timestampUTC:new Date(now).toISOString(),result:null,closingOdd:null,closingAt:null,
+     events:[{type:"recorded",atUTC:new Date(now).toISOString()}]});
+    ensureRecord(h[h.length-1]);
     added++;
    });
   });
@@ -1577,18 +1659,19 @@ function updateClosingOdds(){
    const m=allMatches.find(m=>`${m.home} x ${m.away}`===x.match&&Math.abs(new Date(m.kickoffAt)-ko)<36e5);
    if(!m)return;
    const o=x.label.startsWith("1 ·")?m.oddsHome:x.label.startsWith("X ·")?m.oddsDraw:x.label.startsWith("2 ·")?m.oddsAway:null;
-   if(o>1&&(x.closingOdd!==o)){x.closingOdd=o;x.closingAt=new Date(now).toISOString();changed=true}
+   if(o>1&&(x.closingOdd!==o)){ensureRecord(x);x.closingOdd=o;x.closingAt=new Date(now).toISOString();x.events.push({type:"closingOdd",atUTC:x.closingAt,closingOdd:o});changed=true}
   });
   if(changed)localStorage.setItem("jgHistory",JSON.stringify(h));
  }catch(e){}
 }
-function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push({key,match:s.match,label:s.label,prob:s.prob,odd:shownOdd(s),market:s.market||'',league:s.league||'',sport:s.isHockey?'NHL':'Futebol',real:!!s.real,recordedAt:new Date().toISOString(),kickoff:s.kickoff,result:null,closingOdd:null})});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-5000)))}catch(e){}}
-function settleHistory(){const h=loadHistory();let changed=false;h.forEach(x=>{if(x.result!==null)return;const m=allMatches.find(m=>m.status==="FT"&&`${m.home} x ${m.away}`===x.match&&Math.abs(new Date(m.kickoffAt)-new Date(x.kickoff))<3*864e5); // mesma data: nunca liquidar com outro jogo entre as mesmas equipasif(!m||m.scoreH===null)return;const L=x.label;let r=null;
+function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push(ensureRecord({key,match:s.match,label:s.label,prob:s.prob,odd:shownOdd(s),market:s.market||'',league:s.league||'',sport:s.isHockey?'NHL':'Futebol',real:!!s.real,bookmaker:s.real?(s.oddSource||'real'):'estimada',source:s.real?(s.oddSource||'real'):'estimada',matchState:'pre-jogo',modelVersion:MODEL_VERSION,recordedAt:new Date().toISOString(),timestampUTC:new Date().toISOString(),kickoff:s.kickoff,result:null,closingOdd:null,events:[{type:'recorded',atUTC:new Date().toISOString()}]}))});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-5000)))}catch(e){}}
+function settleHistory(){const h=loadHistory();let changed=false;h.forEach(x=>{if(x.result!==null)return;const m=allMatches.find(m=>m.status==="FT"&&`${m.home} x ${m.away}`===x.match&&Math.abs(new Date(m.kickoffAt)-new Date(x.kickoff))<3*864e5); // mesma data: nunca liquidar com outro jogo entre as mesmas equipas
+if(!m||m.scoreH===null||m.scoreH===undefined)return;const L=x.label;let r=null;
  if(L.startsWith("1 ·"))r=m.scoreH>m.scoreA;else if(L.startsWith("X ·")||L.startsWith("Empate possível"))r=m.scoreH===m.scoreA;else if(L.startsWith("2 ·"))r=m.scoreA>m.scoreH;
  else if(/Mais de ([\d,]+) golos/.test(L))r=(m.scoreH+m.scoreA)>parseFloat(L.match(/Mais de ([\d,]+)/)[1].replace(",","."));
  else if(/Menos de ([\d,]+) golos/.test(L))r=(m.scoreH+m.scoreA)<parseFloat(L.match(/Menos de ([\d,]+)/)[1].replace(",","."));
  else if(L.includes("Ambas marcam · Sim"))r=m.scoreH>0&&m.scoreA>0;else if(L.includes("Ambas marcam · Não"))r=m.scoreH===0||m.scoreA===0;
- if(r!==null){x.result=r?1:0;changed=true}});if(changed)try{localStorage.setItem("jgHistory",JSON.stringify(h))}catch(e){}return h}
+ if(r!==null){ensureRecord(x);x.result=r?1:0;x.events.push({type:"result",atUTC:new Date().toISOString(),result:x.result,score:m.scoreH+"-"+m.scoreA});changed=true}});if(changed)try{localStorage.setItem("jgHistory",JSON.stringify(h))}catch(e){}return h}
 function renderCalibration(){const el=$("calibrationPanel");if(!el)return;const h=settleHistory().filter(x=>x.result!==null);
  const buckets=[[0,.35],[.35,.5],[.5,.65],[.65,.8],[.8,1]].map(([a,b])=>{const v=h.filter(x=>x.prob>=a&&x.prob<b);return{label:`${Math.round(a*100)}–${Math.round(b*100)}%`,n:v.length,hit:v.length?v.reduce((t,x)=>t+x.result,0)/v.length:null,avg:v.length?v.reduce((t,x)=>t+x.prob,0)/v.length:null}});
  el.innerHTML=`<p class="note"><strong>Calibração histórica (neste aparelho):</strong> ${h.length} previsões liquidadas. `+buckets.map(b=>`${b.label}: ${b.n?`${b.n} · acertos ${pct(b.hit)} vs previsto ${pct(b.avg)}`:"sem dados"}`).join(" · ")+`. Sem promessas: serve para detetar excesso de confiança e encolher probabilidades.</p>`}
@@ -1851,7 +1934,7 @@ function renderOpportunities(){
   <p class="note">Simulação não é garantia. Incerteza alarga com confiança baixa, alertas e odd estimada. Notícias: cruzadas BBC/Sky/ESPN na análise profunda, rumores não contam como facto; sem confirmação oficial, impacto fica limitado.</p>`;
 }
 function renderHistory(){
- const el=$("historyPanel");if(!el)return;updateClosingOdds();const h=settleHistory();const done=h.filter(x=>x.result!==null);
+ const el=$("historyPanel");if(!el)return;renderBackupInfo();updateClosingOdds();const h=settleHistory();const done=h.filter(x=>x.result!==null);
  const catB=h.filter(x=>x.category==="B").length,catC=h.filter(x=>x.category==="C").length;
  const head=`<p class="note">Modelo: <strong>${esc(MODEL_VERSION)}</strong> · registadas <strong>${h.length}</strong> (A estatísticas: todas · B valor EV&gt;0 odd real: ${catB} · C sem valor: ${catC}) · liquidadas <strong>${done.length}</strong> · pendentes ${h.length-done.length}. Acerto ≠ rentabilidade.</p>`;
  if(!done.length){el.innerHTML=head+`<p>0 liquidadas — sem dados de desempenho ainda. Não invento ROI nem declaro rentabilidade.</p>`;return}
@@ -2050,7 +2133,21 @@ $("search").oninput=renderGames;
 $("allLeagues").onclick=()=>{selectedLeagues=new Set([...catalogLeagues,...dayMatches().map(m=>m.leagueLabel)]);syncSelectedGames();renderLeagues();renderGames()};
 $("noLeagues").onclick=()=>{selectedLeagues.clear();syncSelectedGames();renderLeagues();renderGames()};
 $("analyseBtn").onclick=analyseSelected;
-{const eb=$("exportHistory");if(eb)eb.onclick=()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),modelVersion:MODEL_VERSION,predictions:loadHistory()},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="jg-tips-registo-prospetivo.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};}
+{const eb=$("exportHistory"),ib=$("importHistoryBtn"),fi=$("importHistoryFile"),vb=$("verifyHistory"),st=$("backupStatus");
+ if(eb)eb.onclick=()=>{const backup=buildBackup();logBackup("export",backup.backupVersion,backup.predictions.length,backup.integrity.fileHash);
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="jg-tips-backup-v"+backup.backupVersion+"-"+backup.exportedAtUTC.slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  if(st)st.textContent="Backup exportado: "+backup.predictions.length+" previsões · hash do ficheiro "+backup.integrity.fileHash;renderBackupInfo()};
+ if(ib&&fi)ib.onclick=()=>fi.click();
+ if(fi)fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;f.text().then(t=>{
+   try{const r=importBackupData(JSON.parse(t));
+    if(st)st.textContent="Importação v"+r.version+": "+r.added+" novas · "+r.duplicates+" duplicadas ignoradas · "+r.eventsMerged+" eventos fundidos · "+r.conflicts+" conflitos (originais mantidos) · "+r.invalid+" inválidas/alteradas rejeitadas · total "+r.total+".";
+   }catch(e){if(st)st.textContent="Importação falhou: ficheiro inválido ("+e.message+"). Nada foi alterado."}
+   fi.value="";renderHistory();
+  }).catch(()=>{if(st)st.textContent="Importação falhou: não consegui ler o ficheiro."})};
+ if(vb)vb.onclick=()=>{const r=integrityReport();
+  if(st)st.textContent="Integridade: "+r.total+" registos · hash inválido: "+r.bad+" · duplicados: "+r.dup+(r.bad||r.dup?" ⚠":" ✓ sem alterações detetadas")+".";};
+}
 $("buildBtn").onclick=()=>{variantLevel=0;buildMultiples()};
 $("rebuildBtn").onclick=()=>{seed=Date.now()%100000;variantLevel=Math.min(5,variantLevel+1);buildMultiples()};
 function labelDays(){
