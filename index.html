@@ -170,7 +170,18 @@ table{font-size:12px}th,td{padding:7px 4px}
 <p class="note">Motor de inteligência: cada seleção passa auditoria (dados suficientes/atualizados, fontes fiáveis, modelos concordam, probabilidade &gt; implícita, EV positivo, riscos, odd verificável). <strong>Zero apostas fundamentadas é melhor que dez palpites.</strong> Probabilidade alta ≠ valor alto. Moneyway/consenso: só apoio peso baixo. Basquetebol/ténis: <strong>sem dados</strong> reais suficientes nas fontes sem chave — módulo desligado, nada inventado.</p>
 <div id="opportunitiesList"><p>Analisa jogos primeiro (passo 2).</p></div></div></section>
 <section id="tab-history" class="hidden"><div class="card"><h2>Histórico e desempenho</h2>
-<p class="note"><strong>Fase 5.1 — registo prospetivo protegido.</strong> Cada previsão tem ID único, timestamp UTC, versão do modelo, probabilidade, mercado, odd, fonte, estado pré-jogo e hash de integridade; resultados/odd de fecho entram como eventos novos, sem reescrever o original. Backup JSON completo com verificação de hash, importação sem duplicados e registo de versões de backup. Persistência central gratuita foi avaliada: GitHub exigiria token no frontend (inseguro em repo público) e Supabase exigiria conta/projeto teu + políticas anti-spam — por isso mantém-se local neste aparelho com backups verificáveis; exporta regularmente.  Ao analisar, todas as previsões 1X2 e Mais/Menos de 2,5 golos de jogos ainda não começados são registadas com data/hora exatas, versão do modelo, casa/fonte e odd real ou estimada rotulada — nunca alteradas retroativamente nem apagadas por falharem (só resultado e odd de fecho são acrescentados depois). Categorias: A estatísticas (todas) · B valor (EV&gt;0 só com odd real) · C sem valor. Registo neste aparelho (localStorage), exportável em JSON; não é servidor — se limpares os dados do browser, perde-se. Rentabilidade não se declara com amostras pequenas.</p><button class="secondary" id="exportHistory" type="button">Exportar backup completo (JSON)</button> <button class="secondary" id="importHistoryBtn" type="button">Importar backup</button> <input type="file" id="importHistoryFile" accept="application/json,.json" class="hidden"> <button class="secondary" id="verifyHistory" type="button">Verificar integridade</button><p class="note" id="backupStatus"></p><div id="backupInfo"></div>
+<p class="note"><strong>Fase 5.1 — registo prospetivo protegido.</strong> Cada previsão tem ID único, timestamp UTC, versão do modelo, probabilidade, mercado, odd, fonte, estado pré-jogo e hash de integridade; resultados/odd de fecho entram como eventos novos, sem reescrever o original. Backup JSON completo com verificação de hash, importação sem duplicados e registo de versões de backup. Persistência central gratuita foi avaliada: GitHub exigiria token no frontend (inseguro em repo público) e Fase 6 prepara sincronização Supabase opcional (painel abaixo): exige conta/projeto teus; sem configurar, mantém-se local com backups verificáveis.  Ao analisar, todas as previsões 1X2 e Mais/Menos de 2,5 golos de jogos ainda não começados são registadas com data/hora exatas, versão do modelo, casa/fonte e odd real ou estimada rotulada — nunca alteradas retroativamente nem apagadas por falharem (só resultado e odd de fecho são acrescentados depois). Categorias: A estatísticas (todas) · B valor (EV&gt;0 só com odd real) · C sem valor. Registo neste aparelho (localStorage), exportável em JSON; não é servidor — se limpares os dados do browser, perde-se. Rentabilidade não se declara com amostras pequenas.</p><button class="secondary" id="exportHistory" type="button">Exportar backup completo (JSON)</button> <button class="secondary" id="importHistoryBtn" type="button">Importar backup</button> <input type="file" id="importHistoryFile" accept="application/json,.json" class="hidden"> <button class="secondary" id="verifyHistory" type="button">Verificar integridade</button><p class="note" id="backupStatus"></p><div id="backupInfo"></div>
+<div id="syncPanel" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px">
+<h3>Sincronização Supabase (Fase 6 · opcional)</h3>
+<p class="note">Base de dados central tua (plano gratuito), sincronização entre dispositivos e histórico imutável com cadeia de hashes. Sem configurar, tudo continua local neste aparelho. Configuração e sessão ficam só neste aparelho — nunca no repositório. <strong>Nunca introduzas a chave service_role</strong> (é rejeitada); usa só Project URL + chave anon/publishable, com Row Level Security (schema em <code>supabase/schema.sql</code>, guia em <code>SUPABASE.md</code>).</p>
+<p class="note" id="syncStatus">Estado: não configurado (local).</p>
+<label class="note">Project URL<br><input id="supaUrl" type="url" placeholder="https://xxxx.supabase.co" style="width:100%;padding:10px;border-radius:10px"></label>
+<label class="note">Chave anon/publishable<br><input id="supaKey" type="password" autocomplete="off" placeholder="chave pública (nunca service_role)" style="width:100%;padding:10px;border-radius:10px"></label>
+<label class="note">Email<br><input id="supaEmail" type="email" autocomplete="username" style="width:100%;padding:10px;border-radius:10px"></label>
+<label class="note">Palavra-passe<br><input id="supaPass" type="password" autocomplete="current-password" style="width:100%;padding:10px;border-radius:10px"></label>
+<p><button class="secondary" id="supaSave" type="button">Guardar configuração</button> <button class="secondary" id="supaSignUp" type="button">Criar conta</button> <button class="secondary" id="supaSignIn" type="button">Entrar</button> <button class="secondary" id="supaSignOut" type="button">Sair</button></p>
+<p><button class="primary" id="supaSync" type="button">SINCRONIZAR AGORA</button> <button class="secondary" id="supaAudit" type="button">Auditar cadeia de hashes</button></p>
+<p class="note" id="syncInfo"></p></div>
 <div id="historyPanel"><p>Sem dados ainda.</p></div></div></section>
 </main>
 
@@ -1561,6 +1572,11 @@ function ensureRecord(x){
  if(x.result===undefined)x.result=null;
  if(x.closingOdd===undefined)x.closingOdd=null;
  if(!x.hash)x.hash=recordHash(x);
+ // Fase 6: cadeia de hashes dos eventos (cada evento referencia o anterior).
+ let prevHash="0000000000000000";
+ x.events.forEach(e=>{if(!e||typeof e!=="object")return;e.prevHash=prevHash;
+  e.eventHash=fnv1a64(prevHash+"|"+x.id+"|"+e.type+"|"+(e.atUTC||"")+"|"+(e.result===undefined||e.result===null?"":e.result)+"|"+(e.closingOdd||"")+"|"+(e.score||""));
+  prevHash=e.eventHash});
  return x;
 }
 function verifyRecord(x){return !x.hash||x.hash===recordHash(x)}
@@ -1592,8 +1608,8 @@ function importBackupData(data){
   if(existing){
    if(existing.hash!==rec.hash){conflicts++;return} // original diferente: nunca sobrescrever
    duplicates++;
-   const known=new Set(existing.events.map(e=>JSON.stringify(e)));
-   rec.events.forEach(e=>{const k=JSON.stringify(e);if(!known.has(k)){existing.events.push(e);known.add(k);eventsMerged++;
+   const evKey=e=>[e.type,e.atUTC||"",e.result===undefined?"":e.result,e.closingOdd||"",e.score||""].join("|");const known=new Set(existing.events.map(evKey));
+   rec.events.forEach(e=>{const k=evKey(e);if(!known.has(k)){existing.events.push(e);known.add(k);eventsMerged++;
      if(e.type==="result"&&existing.result===null)existing.result=e.result;
      if(e.type==="closingOdd"&&!(existing.closingOdd>1)){existing.closingOdd=e.closingOdd;existing.closingAt=e.atUTC}}});
    return;
@@ -1934,7 +1950,7 @@ function renderOpportunities(){
   <p class="note">Simulação não é garantia. Incerteza alarga com confiança baixa, alertas e odd estimada. Notícias: cruzadas BBC/Sky/ESPN na análise profunda, rumores não contam como facto; sem confirmação oficial, impacto fica limitado.</p>`;
 }
 function renderHistory(){
- const el=$("historyPanel");if(!el)return;renderBackupInfo();updateClosingOdds();const h=settleHistory();const done=h.filter(x=>x.result!==null);
+ const el=$("historyPanel");if(!el)return;renderBackupInfo();renderSyncPanel();updateClosingOdds();const h=settleHistory();const done=h.filter(x=>x.result!==null);
  const catB=h.filter(x=>x.category==="B").length,catC=h.filter(x=>x.category==="C").length;
  const head=`<p class="note">Modelo: <strong>${esc(MODEL_VERSION)}</strong> · registadas <strong>${h.length}</strong> (A estatísticas: todas · B valor EV&gt;0 odd real: ${catB} · C sem valor: ${catC}) · liquidadas <strong>${done.length}</strong> · pendentes ${h.length-done.length}. Acerto ≠ rentabilidade.</p>`;
  if(!done.length){el.innerHTML=head+`<p>0 liquidadas — sem dados de desempenho ainda. Não invento ROI nem declaro rentabilidade.</p>`;return}
@@ -2147,6 +2163,131 @@ $("analyseBtn").onclick=analyseSelected;
   }).catch(()=>{if(st)st.textContent="Importação falhou: não consegui ler o ficheiro."})};
  if(vb)vb.onclick=()=>{const r=integrityReport();
   if(st)st.textContent="Integridade: "+r.total+" registos · hash inválido: "+r.bad+" · duplicados: "+r.dup+(r.bad||r.dup?" ⚠":" ✓ sem alterações detetadas")+".";};
+}
+
+// ===== Fase 6: Supabase opcional (config só neste aparelho) =====
+// Sem credenciais no repositório. service_role é rejeitada. Local = cache.
+// Sincronizar: insert-only (duplicados ignorados), pull + fusão sem
+// sobrescrever originais. Sem configuração, tudo continua local.
+function loadSupaConfig(){try{return JSON.parse(localStorage.getItem("jgSupabaseConfig")||"null")}catch(e){return null}}
+function loadSupaSession(){try{return JSON.parse(localStorage.getItem("jgSupabaseSession")||"null")}catch(e){return null}}
+function loadSyncState(){try{return JSON.parse(localStorage.getItem("jgSyncState")||"null")||{lastSync:null,lastError:null,syncedPredictions:[],syncedEvents:[]}}catch(e){return{lastSync:null,lastError:null,syncedPredictions:[],syncedEvents:[]}}}
+function saveSyncState(st){try{localStorage.setItem("jgSyncState",JSON.stringify(st))}catch(e){}}
+function jwtRole(key){try{const part=String(key).split(".")[1];if(!part)return null;const json=JSON.parse(atob(part.replace(/-/g,"+").replace(/_/g,"/")));return json.role||null}catch(e){return null}}
+function validateSupaConfig(url,key){
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(String(url||"").trim()))return "Project URL inválida (esperado https://xxxx.supabase.co).";
+ if(!key||String(key).trim().length<20)return "Chave anon/publishable em falta.";
+ if(jwtRole(key)==="service_role")return "REJEITADA: essa é a chave service_role. Nunca a uses no site — usa a chave anon/publishable.";
+ return null;
+}
+function pendingSync(){
+ const st=loadSyncState(),sp=new Set(st.syncedPredictions||[]),se=new Set(st.syncedEvents||[]);
+ const h=loadHistory().map(ensureRecord);
+ let preds=0,events=0;
+ h.forEach(x=>{if(!sp.has(x.id))preds++;x.events.forEach(e=>{if(e.eventHash&&!se.has(e.eventHash))events++})});
+ return {preds,events,total:h.length};
+}
+function auditHashChain(history){
+ // Verifica os hashes GUARDADOS sem os recalcular por cima (senão adulteração
+ // seria mascarada). Elo partido = prevHash/eventHash não batem com o conteúdo.
+ const h=history||loadHistory();
+ let broken=0,events=0;
+ h.forEach(x=>{let prev="0000000000000000";(x.events||[]).forEach(e=>{events++;
+   const expect=fnv1a64(prev+"|"+x.id+"|"+e.type+"|"+(e.atUTC||"")+"|"+(e.result===undefined||e.result===null?"":e.result)+"|"+(e.closingOdd||"")+"|"+(e.score||""));
+   if(e.prevHash!==prev||e.eventHash!==expect)broken++;
+   prev=e.eventHash||expect})});
+ return {records:h.length,events,broken};
+}
+function predToRow(x){return {client_id:x.id,record_key:x.key,match:x.match,label:x.label,market:x.market||"",league:x.league||"",sport:x.sport||"Futebol",prob:x.prob,odd:x.odd>1?x.odd:null,real_odd:!!x.real,bookmaker:x.bookmaker||"",source:x.source||"",category:x.category||null,ev:(x.ev===undefined?null:x.ev),implied:(x.implied===undefined?null:x.implied),no_margin_prob:(x.noMarginProb===undefined?null:x.noMarginProb),model_version:x.modelVersion,match_state:x.matchState||"pre-jogo",recorded_at:x.timestampUTC||x.recordedAt,kickoff:x.kickoff,record_hash:x.hash}}
+function rowToPred(r){return ensureRecord({id:r.client_id,key:r.record_key,match:r.match,label:r.label,market:r.market,league:r.league,sport:r.sport,prob:r.prob,odd:r.odd,real:!!r.real_odd,bookmaker:r.bookmaker,source:r.source,category:r.category,ev:r.ev,implied:r.implied,noMarginProb:r.no_margin_prob,modelVersion:r.model_version,matchState:r.match_state,recordedAt:r.recorded_at,timestampUTC:r.recorded_at,kickoff:r.kickoff,hash:r.record_hash,result:null,closingOdd:null,events:[{type:"recorded",atUTC:r.recorded_at}]})}
+function eventToRow(x,e){return {prediction_client_id:x.id,event_type:e.type,at_utc:e.atUTC||null,result:(e.result===undefined?null:e.result),closing_odd:e.closingOdd||null,score:e.score||null,prev_hash:e.prevHash,event_hash:e.eventHash}}
+// Fusão remota→local: nunca sobrescreve original; conflito contado.
+function mergeRemote(local,remotePredRows,remoteEventRows){
+ const h=local.map(x=>ensureRecord({...x,events:(x.events||[]).map(e=>({...e}))}));
+ const byId=new Map(h.map(x=>[x.id,x])),byKey=new Map(h.map(x=>[x.key,x]));
+ let added=0,conflicts=0,eventsAdded=0;
+ (remotePredRows||[]).forEach(r=>{const rec=rowToPred(r);const ex=byId.get(rec.id)||byKey.get(rec.key);
+  if(ex){if(ex.hash!==rec.hash)conflicts++;return}
+  h.push(rec);byId.set(rec.id,rec);byKey.set(rec.key,rec);added++});
+ (remoteEventRows||[]).forEach(r=>{const x=byId.get(r.prediction_client_id);if(!x)return;
+  const ev={type:r.event_type,atUTC:r.at_utc,result:r.result,closingOdd:r.closing_odd,score:r.score,prevHash:r.prev_hash,eventHash:r.event_hash};
+  const known=new Set(x.events.map(e=>e.eventHash));
+  if(known.has(ev.eventHash))return;
+  x.events.push(ev);eventsAdded++;
+  if(ev.type==="result"&&x.result===null)x.result=ev.result;
+  if(ev.type==="closingOdd"&&!(x.closingOdd>1)){x.closingOdd=ev.closingOdd;x.closingAt=ev.atUTC}});
+ h.forEach(x=>{x.events.sort((a,b)=>String(a.atUTC||"").localeCompare(String(b.atUTC||"")));ensureRecord(x)});
+ return {history:h,added,conflicts,eventsAdded};
+}
+async function supaFetch(path,opts){
+ const cfg=loadSupaConfig(),sess=loadSupaSession();
+ if(!cfg)throw new Error("Supabase não configurado neste aparelho.");
+ const headers={apikey:cfg.anonKey,"Content-Type":"application/json",...(opts&&opts.headers||{})};
+ if(sess&&sess.access_token)headers.Authorization="Bearer "+sess.access_token;
+ const res=await fetch(cfg.url.replace(/\/$/,"")+path,{...(opts||{}),headers});
+ const text=await res.text();let data=null;try{data=text?JSON.parse(text):null}catch(e){}
+ if(!res.ok)throw new Error("Supabase HTTP "+res.status+": "+((data&&(data.message||data.msg||data.error_description))||text.slice(0,160)));
+ return data;
+}
+async function supaAuth(mode,email,password){
+ const cfg=loadSupaConfig();if(!cfg)throw new Error("Guarda primeiro Project URL + chave anon.");
+ const path=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";
+ const data=await supaFetch(path,{method:"POST",body:JSON.stringify({email,password})});
+ if(data&&data.access_token){localStorage.setItem("jgSupabaseSession",JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,email,atUTC:new Date().toISOString()}));return "Sessão iniciada como "+email+"."}
+ return "Conta criada. Se a confirmação por email estiver ativa, confirma no email e depois entra.";
+}
+async function supaSyncNow(){
+ const cfg=loadSupaConfig(),sess=loadSupaSession(),st=loadSyncState();
+ if(!cfg)throw new Error("Supabase não configurado — continua local.");
+ if(!sess||!sess.access_token)throw new Error("Sem sessão Supabase. Entra primeiro.");
+ const h=loadHistory().map(ensureRecord);
+ // 1) Push previsões (insert-only, duplicados ignorados pela chave única)
+ const predRows=h.map(predToRow);
+ for(let i=0;i<predRows.length;i+=200)
+  await supaFetch("/rest/v1/jg_predictions?on_conflict=owner_id,client_id",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(predRows.slice(i,i+200))});
+ // 2) Push eventos em ordem de cadeia (prev antes do seguinte)
+ const evRows=[];h.forEach(x=>x.events.forEach(e=>evRows.push(eventToRow(x,e))));
+ for(let i=0;i<evRows.length;i+=200)
+  await supaFetch("/rest/v1/jg_events?on_conflict=owner_id,event_hash",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(evRows.slice(i,i+200))});
+ // 3) Pull + fusão sem sobrescrever
+ const remotePreds=await supaFetch("/rest/v1/jg_predictions?select=*&order=kickoff.asc&limit=5000",{method:"GET"});
+ const remoteEvents=await supaFetch("/rest/v1/jg_events?select=*&order=created_at.asc&limit=20000",{method:"GET"});
+ const merged=mergeRemote(h,remotePreds||[],remoteEvents||[]);
+ saveHistory(merged.history);
+ st.lastSync=new Date().toISOString();st.lastError=null;
+ st.syncedPredictions=merged.history.map(x=>x.id);
+ st.syncedEvents=merged.history.flatMap(x=>x.events.map(e=>e.eventHash).filter(Boolean));
+ saveSyncState(st);
+ return {pushedPreds:predRows.length,pushedEvents:evRows.length,added:merged.added,eventsAdded:merged.eventsAdded,conflicts:merged.conflicts,total:merged.history.length};
+}
+function renderSyncPanel(){
+ const el=$("syncStatus"),info=$("syncInfo");if(!el)return;
+ const cfg=loadSupaConfig(),sess=loadSupaSession(),st=loadSyncState(),pend=pendingSync();
+ const log=loadBackupLog(),lastExport=[...log].reverse().find(x=>x.action==="export");
+ el.textContent=!cfg?"Estado: não configurado (local neste aparelho)."
+  :"Estado: configurado ("+cfg.url+") · sessão: "+(sess&&sess.email?sess.email:"sem sessão")+" · última sincronização: "+(st.lastSync||"nunca")+" · pendentes: "+pend.preds+" previsões / "+pend.events+" eventos"+(st.lastError?" · último erro: "+st.lastError:"");
+ if(info)info.textContent="Registos locais: "+pend.total+" · backup: "+(lastExport?("última exportação "+lastExport.atUTC):"nenhuma exportação — exporta um backup JSON")+".";
+ const u=$("supaUrl"),k=$("supaKey");
+ if(cfg&&u&&!u.value)u.value=cfg.url;
+ if(cfg&&k&&!k.value)k.placeholder="chave guardada neste aparelho (introduz para substituir)";
+}
+
+{const st2=$("syncStatus");
+ const say=m=>{if(st2)st2.textContent=m;renderSyncPanel()};
+ const guard=fn=>async()=>{try{await fn()}catch(e){const st=loadSyncState();st.lastError=e.message;saveSyncState(st);say("Erro: "+e.message)}};
+ const save=$("supaSave");if(save)save.onclick=guard(async()=>{
+  const url=$("supaUrl").value.trim(),key=$("supaKey").value.trim()||((loadSupaConfig()||{}).anonKey||"");
+  const err=validateSupaConfig(url,key);if(err)throw new Error(err);
+  localStorage.setItem("jgSupabaseConfig",JSON.stringify({url:url.replace(/\/$/,""),anonKey:key,savedAtUTC:new Date().toISOString()}));
+  $("supaKey").value="";say("Configuração guardada só neste aparelho. Agora cria conta ou entra.");});
+ const up=$("supaSignUp");if(up)up.onclick=guard(async()=>say(await supaAuth("signup",$("supaEmail").value.trim(),$("supaPass").value)));
+ const inn=$("supaSignIn");if(inn)inn.onclick=guard(async()=>say(await supaAuth("signin",$("supaEmail").value.trim(),$("supaPass").value)));
+ const out=$("supaSignOut");if(out)out.onclick=()=>{localStorage.removeItem("jgSupabaseSession");say("Sessão terminada neste aparelho. Dados locais mantidos.")};
+ const sy=$("supaSync");if(sy)sy.onclick=guard(async()=>{say("A sincronizar…");const r=await supaSyncNow();
+  say("Sincronizado: enviadas "+r.pushedPreds+" previsões/"+r.pushedEvents+" eventos (duplicados ignorados) · recebidas "+r.added+" previsões/"+r.eventsAdded+" eventos · conflitos (originais mantidos): "+r.conflicts+" · total "+r.total+".");renderHistory()});
+ const au=$("supaAudit");if(au)au.onclick=()=>{const r=auditHashChain();
+  say("Auditoria cadeia de hashes: "+r.records+" registos · "+r.events+" eventos · elos partidos: "+r.broken+(r.broken?" ⚠":" ✓ cadeia íntegra")+".")};
+ renderSyncPanel();
 }
 $("buildBtn").onclick=()=>{variantLevel=0;buildMultiples()};
 $("rebuildBtn").onclick=()=>{seed=Date.now()%100000;variantLevel=Math.min(5,variantLevel+1);buildMultiples()};
