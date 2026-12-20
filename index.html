@@ -1654,8 +1654,12 @@ function loadHistory(){try{const h=JSON.parse(localStorage.getItem("jgHistory")|
 // exportados. Não é assinatura criptográfica nem prova de autoria.
 const BACKUP_VERSION=2;
 const ORIGINAL_FIELDS=["id","key","match","label","prob","odd","market","league","sport","real","bookmaker","source","recordedAt","timestampUTC","kickoff","modelVersion","category","ev","implied","noMarginProb","matchState"];
+// Fase 8A (só instrumentação): campos novos entram no hash apenas em registos
+// novos (instrVersion>=8). Registos/backups antigos verificam com os campos
+// antigos — hash e original intactos, nada recalculado retroativamente.
+const ORIGINAL_FIELDS_8A=[...ORIGINAL_FIELDS,"probPure","probCombined","probPureSource","noMarginSource","snapshot","instrVersion"];
 function fnv1a64(str){let h=14695981039346656037n;const prime=1099511628211n,mask=(1n<<64n)-1n;for(let i=0;i<str.length;i++){h^=BigInt(str.charCodeAt(i));h=(h*prime)&mask}return h.toString(16).padStart(16,"0")}
-function canonicalOriginal(x){const o={};ORIGINAL_FIELDS.forEach(k=>o[k]=x[k]===undefined?null:x[k]);return JSON.stringify(o)}
+function canonicalOriginal(x){const fields=(x.instrVersion>=8)?ORIGINAL_FIELDS_8A:ORIGINAL_FIELDS;const o={};fields.forEach(k=>o[k]=x[k]===undefined?null:x[k]);return JSON.stringify(o)}
 function recordHash(x){return fnv1a64(canonicalOriginal(x))}
 function ensureRecord(x){
  if(!x.id)x.id="jg-"+fnv1a64(String(x.key||"")+"|"+String(x.recordedAt||"")+"|"+String(x.match||"")+"|"+String(x.label||""));
@@ -1744,10 +1748,32 @@ function recordProspective(){
     if(seen.has(key))return;seen.add(key);
     const o=shownOdd(sel),real=!!sel.real,ev=isBetclicReal(sel)&&o>1?sel.prob*o-1:null; // Fase 7: valor só contra preço apostável em PT
     const idx=sel.label.startsWith("1 ·")?0:sel.label.startsWith("X ·")?1:sel.label.startsWith("2 ·")?2:-1;
+    // Fase 8A: sem margem também Over/Under 2,5 (overround das duas odds Betclic)
+    let nmProb=complete&&idx>=0?(1/[m.oddsHome,m.oddsDraw,m.oddsAway][idx])/overround:null,nmSource=nmProb!==null?"mercado sem margem 1X2 (overround real)":null;
+    if(sel.market==="Golos"&&m.betclicMarkets){const oOver=m.betclicMarkets[norm("Mais de 2,5 golos")],oUnder=m.betclicMarkets[norm("Menos de 2,5 golos")];
+     if(oOver>1&&oUnder>1){const raw=1/(/Mais de/.test(sel.label)?oOver:oUnder);nmProb=raw/(1/oOver+1/oUnder);nmSource="mercado sem margem Over/Under 2,5 Betclic PT (overround real)"}}
+    const ts=new Date(now).toISOString();
+    // Snapshot de contexto no momento da previsão (imutável; só observação).
+    // Honesto: probPure é pré-encolhimento, mas a base fairProbabilities vem
+    // do mercado sem margem/TipsAudit ajustada por contexto — NÃO é
+    // independente do mercado. Registado como tal, sem fingir pureza.
+    const snapshot={event:sel.match,competition:sel.league||"",leagueCode:leagueCode(m)||"",market:sel.market,label:sel.label,
+     kickoff:sel.kickoff,recordedAtUTC:ts,modelVersion:MODEL_VERSION,
+     contextScore:sel.contextScore??null,confidence:sel.confidence||null,confidenceScore:sel.confidenceScore??null,
+     foundation:sel.foundation??null,exploratory:Boolean(sel.exploratory),
+     flags:(sel.flags||[]).map(f=>f.text||String(f)),
+     expectedGoals:[sel.expectedHomeGoals??null,sel.expectedAwayGoals??null],
+     odds:{odd:o,source:sel.oddSource||(real?"real":"estimada"),real,betclicReal:isBetclicReal(sel)},
+     sources:Object.fromEntries(Object.entries(sourceStatus).map(([k,v])=>[k,{ok:v.ok,detail:v.detail,atUTC:v.at?v.at.toISOString():null}])),
+     estimated:real?[]:["odd estimada (sem EV real)"],
+     unavailable:["onzes confirmados","xG real","minutos acumulados","odds de abertura"]};
     h.push({key,match:sel.match,label:sel.label,prob:sel.prob,odd:o,market:sel.market,league:sel.league||"",sport:"Futebol",real,
      bookmaker:real?(sel.oddSource||"real"):"estimada (sem EV real)",recordedAt:new Date(now).toISOString(),kickoff:sel.kickoff,
      modelVersion:MODEL_VERSION,category:ev!==null&&ev>0?"B":"C",ev,
-     implied:o>1?1/o:null,noMarginProb:complete&&idx>=0?(1/[m.oddsHome,m.oddsDraw,m.oddsAway][idx])/overround:null,
+     implied:o>1?1/o:null,noMarginProb:nmProb,noMarginSource:nmSource,
+     probPure:Number.isFinite(sel.probPure)?sel.probPure:null,probCombined:sel.prob,
+     probPureSource:"pré-encolhimento; base fairProbabilities (mercado sem margem/TipsAudit) ajustada por contexto — não independente do mercado",
+     snapshot,instrVersion:8,
      source:real?(sel.oddSource||"real"):"estimada",matchState:"pre-jogo",
      timestampUTC:new Date(now).toISOString(),result:null,closingOdd:null,closingAt:null,
      events:[{type:"recorded",atUTC:new Date(now).toISOString()}]});
@@ -1768,7 +1794,8 @@ function updateClosingOdds(){
    if(now>=ko||ko-now>30*60000)return;
    const m=allMatches.find(m=>`${m.home} x ${m.away}`===x.match&&Math.abs(new Date(m.kickoffAt)-ko)<36e5);
    if(!m)return;
-   const o=x.label.startsWith("1 ·")?m.oddsHome:x.label.startsWith("X ·")?m.oddsDraw:x.label.startsWith("2 ·")?m.oddsAway:null;
+   const o=x.label.startsWith("1 ·")?m.oddsHome:x.label.startsWith("X ·")?m.oddsDraw:x.label.startsWith("2 ·")?m.oddsAway
+    :(x.market==="Golos"&&m.betclicMarkets)?(m.betclicMarkets[norm(x.label)]||null):null; // Fase 8A: fecho Over/Under 2,5
    if(o>1&&(x.closingOdd!==o)){ensureRecord(x);x.closingOdd=o;x.closingAt=new Date(now).toISOString();x.events.push({type:"closingOdd",atUTC:x.closingAt,closingOdd:o});changed=true}
   });
   if(changed)localStorage.setItem("jgHistory",JSON.stringify(h));
@@ -2143,11 +2170,43 @@ function renderOpportunities(){
   <p class="note">Validação Fase 4 (walk-forward, 731 jogos, 7 ligas): 1X2 e Over 2,5 batem a base; Ambas marcam não bateu a base de forma conclusiva — sem recomendações nesse mercado; favoritos &gt;65% calibrados (Platt). Rentabilidade não comprovada.</p>
   <p class="note">Simulação não é garantia. Incerteza alarga com confiança baixa, alertas e odd estimada. Notícias: cruzadas BBC/Sky/ESPN na análise profunda, rumores não contam como facto; sem confirmação oficial, impacto fica limitado.</p>`;
 }
+// ===== Fase 8A: painel de inteligência (só observação/medição) =====
+// Compara pré-encolhimento vs mercado sem margem vs combinado na MESMA
+// amostra (liquidadas com as três probabilidades). Sem aprendizagem,
+// recalibração ou otimização. Amostra pequena = sem conclusão.
+function intelMetrics(arr,f){if(!arr.length)return null;
+ const brier=arr.reduce((t,x)=>t+Math.pow(f(x)-x.result,2),0)/arr.length;
+ const ll=-arr.reduce((t,x)=>{const q=Math.min(.999,Math.max(.001,f(x)));return t+(x.result?Math.log(q):Math.log(1-q))},0)/arr.length;
+ const cal=[[0,.35],[.35,.5],[.5,.65],[.65,.8],[.8,1]].map(([a,b])=>{const v=arr.filter(x=>f(x)>=a&&f(x)<b);
+  return v.length?`${Math.round(a*100)}–${Math.round(b*100)}%: n=${v.length} obs ${pct(v.reduce((t,x)=>t+x.result,0)/v.length)}/prev ${pct(v.reduce((t,x)=>t+f(x),0)/v.length)}`:null}).filter(Boolean).join(" · ");
+ return {n:arr.length,brier,ll,cal}}
+function intelDiffCI(arr,f,g){ // diferença pareada de Brier f-g, IC95% aprox. normal
+ if(arr.length<2)return null;const d=arr.map(x=>Math.pow(f(x)-x.result,2)-Math.pow(g(x)-x.result,2));
+ const mu=d.reduce((t,x)=>t+x,0)/d.length,sd=Math.sqrt(d.reduce((t,x)=>t+(x-mu)**2,0)/(d.length-1)),m=1.96*sd/Math.sqrt(d.length);
+ return {mu,lo:mu-m,hi:mu+m}}
+function intelligenceHtml(h,done){
+ const same=done.filter(x=>Number.isFinite(x.probPure)&&x.noMarginProb>0&&x.noMarginProb<1&&Number.isFinite(x.prob));
+ const line=(name,m)=>m?`${name}: Brier ${m.brier.toFixed(3)} · LogLoss ${m.ll.toFixed(3)} · calibração ${m.cal||"sem dados"}`:`${name}: sem dados`;
+ const mp=intelMetrics(same,x=>x.probPure),mm=intelMetrics(same,x=>x.noMarginProb),mc=intelMetrics(same,x=>x.prob);
+ const dPM=intelDiffCI(same,x=>x.probPure,x=>x.noMarginProb),dCM=intelDiffCI(same,x=>x.prob,x=>x.noMarginProb);
+ const fmtD=d=>d?`${d.mu>=0?"+":""}${d.mu.toFixed(3)} (IC95% ${d.lo.toFixed(3)} a ${d.hi.toFixed(3)})`:"sem dados";
+ const grp=(title,keyFn)=>{const o={};done.forEach(x=>{const k=keyFn(x)||"—";(o[k]=o[k]||[]).push(x)});
+  const rows=Object.entries(o).sort((a,b)=>b[1].length-a[1].length).slice(0,12).map(([k,v])=>{
+   const m=intelMetrics(v,x=>x.prob);const roiArr=v.filter(x=>x.odd>1&&/Betclic/.test(x.bookmaker||x.source||"")).map(x=>x.result?x.odd-1:-1);
+   return `${esc(k)}: n=${v.length}${v.length<100?" (amostra insuficiente)":""} · Brier combinado ${m?m.brier.toFixed(3):"—"} · acerto ${pct(v.reduce((t,x)=>t+x.result,0)/v.length)}${roiArr.length?` · ROI ${pct(roiArr.reduce((t,y)=>t+y,0)/roiArr.length)} (n=${roiArr.length})`:""}`}).join("<br>");
+  return `<p class="note"><strong>${title}:</strong><br>${rows||"sem liquidadas"}</p>`};
+ return `<details class="league" open><summary class="league-title"><span>Painel de inteligência (Fase 8A — só medir)</span><span>${same.length} comparáveis</span></summary>
+ <p class="note">Comparação na <strong>mesma amostra</strong> (liquidadas com pré-encolhimento + sem margem + combinado): <strong>n=${same.length}</strong>${same.length<100?" ⚠ amostra insuficiente para concluir se o modelo acrescenta informação ao mercado":""}.<br>
+ ${line("Pré-encolhimento",mp)}<br>${line("Mercado sem margem",mm)}<br>${line("Combinado (registado)",mc)}<br>
+ Diferença Brier pré-encolhimento − mercado: ${fmtD(dPM)} · combinado − mercado: ${fmtD(dCM)} (negativo = melhor que o mercado).<br>
+ ⚠ A probabilidade pré-encolhimento parte da base de mercado/TipsAudit ajustada por contexto — <strong>não é independente do mercado</strong>; esta comparação mede o ajuste, não um modelo puro isolado. ROI/CLV só com odd Betclic PT real/fecho registado.</p>
+ ${grp("Por desporto",x=>x.sport)}${grp("Por competição/liga",x=>x.league)}${grp("Por mercado",x=>x.market)}${grp("Por versão do modelo",x=>x.modelVersion)}${grp("Por período (mês do jogo)",x=>String(x.kickoff).slice(0,7))}
+ </details>`}
 function renderHistory(){
  const el=$("historyPanel");if(!el)return;renderBackupInfo();updateClosingOdds();const h=settleHistory();const done=h.filter(x=>x.result!==null);
  const catB=h.filter(x=>x.category==="B").length,catC=h.filter(x=>x.category==="C").length;
  const head=`<p class="note">Modelo: <strong>${esc(MODEL_VERSION)}</strong> · registadas <strong>${h.length}</strong> (A estatísticas: todas · B valor EV&gt;0 odd Betclic PT real: ${catB} · C sem valor: ${catC}) · liquidadas <strong>${done.length}</strong> · pendentes ${h.length-done.length}. Acerto ≠ rentabilidade.</p>`;
- if(!done.length){el.innerHTML=head+`<p>0 liquidadas — sem dados de desempenho ainda. Não invento ROI nem declaro rentabilidade.</p>`;return}
+ if(!done.length){el.innerHTML=head+intelligenceHtml(h,done)+`<p>0 liquidadas — sem dados de desempenho ainda. Não invento ROI nem declaro rentabilidade.</p>`;return}
  const wilson=(w,n)=>{if(!n)return"—";const z=1.96,ph=w/n,d=1+z*z/n,c=(ph+z*z/(2*n))/d,m=z*Math.sqrt(ph*(1-ph)/n+z*z/(4*n*n))/d;return pct(Math.max(0,c-m))+"–"+pct(Math.min(1,c+m))};
  const meanCI=v=>{if(v.length<2)return v.length?pct(v[0]):"sem dados";const mu=v.reduce((t,x)=>t+x,0)/v.length,sd=Math.sqrt(v.reduce((t,x)=>t+(x-mu)**2,0)/(v.length-1)),m=1.96*sd/Math.sqrt(v.length);return pct(mu)+" (IC95% "+pct(mu-m)+" a "+pct(mu+m)+", n="+v.length+")"};
  const hit=done.reduce((t,x)=>t+x.result,0)/done.length;
@@ -2170,7 +2229,7 @@ function renderHistory(){
  <p class="note">Acerto IC95% Wilson: ${wilson(done.reduce((t,x)=>t+x.result,0),done.length)} · ROI: ${meanCI(profits)} (só odd Betclic PT real) · CLV médio: ${clvVals.length?meanCI(clvVals):"sem dados de odd de fecho (capturada se abrires o site nos 30 min antes do apito)"}.</p>
  <p class="note">${vsTxt}</p>
  <p class="note">Por mercado: ${group(x=>x.market)}<br>Por liga: ${group(x=>x.league)}<br>Por mês: ${group(x=>String(x.kickoff).slice(0,7))}<br>Por categoria: ${group(x=>x.category?("Cat. "+x.category):"múltiplas (antigo)")}</p>
- <p class="note">${done.length<100?"⚠ Amostra pequena ("+done.length+" liquidadas): não declara rentabilidade nem altera o modelo.":""} Registo inclui falhadas; previsões nunca reescritas. Viés: só jogos analisados neste aparelho.</p>`;
+ <p class="note">${done.length<100?"⚠ Amostra pequena ("+done.length+" liquidadas): não declara rentabilidade nem altera o modelo.":""} Registo inclui falhadas; previsões nunca reescritas. Viés: só jogos analisados neste aparelho.</p>`+intelligenceHtml(h,done);
  renderCalibration();
 }
 
