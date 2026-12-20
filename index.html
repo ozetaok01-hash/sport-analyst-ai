@@ -170,7 +170,7 @@ table{font-size:12px}th,td{padding:7px 4px}
 <p class="note">Motor de inteligência: cada seleção passa auditoria (dados suficientes/atualizados, fontes fiáveis, modelos concordam, probabilidade &gt; implícita, EV positivo, riscos, odd verificável). <strong>Zero apostas fundamentadas é melhor que dez palpites.</strong> Probabilidade alta ≠ valor alto. Moneyway/consenso: só apoio peso baixo. Basquetebol/ténis: <strong>sem dados</strong> reais suficientes nas fontes sem chave — módulo desligado, nada inventado.</p>
 <div id="opportunitiesList"><p>Analisa jogos primeiro (passo 2).</p></div></div></section>
 <section id="tab-history" class="hidden"><div class="card"><h2>Histórico e desempenho</h2>
-<p class="note">Previsões registadas neste aparelho, sem alteração retroativa. Métricas: acerto, ROI/yield (stake plana), Brier, Log Loss, calibração e CLV quando há odd de fecho registada.</p>
+<p class="note"><strong>Fase 5 — registo prospetivo.</strong> Ao analisar, todas as previsões 1X2 e Mais/Menos de 2,5 golos de jogos ainda não começados são registadas com data/hora exatas, versão do modelo, casa/fonte e odd real ou estimada rotulada — nunca alteradas retroativamente nem apagadas por falharem (só resultado e odd de fecho são acrescentados depois). Categorias: A estatísticas (todas) · B valor (EV&gt;0 só com odd real) · C sem valor. Registo neste aparelho (localStorage), exportável em JSON; não é servidor — se limpares os dados do browser, perde-se. Rentabilidade não se declara com amostras pequenas.</p><button class="secondary" id="exportHistory" type="button">Exportar registo prospetivo (JSON)</button>
 <div id="historyPanel"><p>Sem dados ainda.</p></div></div></section>
 </main>
 
@@ -1523,7 +1523,7 @@ async function analyseSelected(){try{
  return `<p class="note">${report(m.home,hh,hs)}<br>${report(m.away,ah,as)}</p>${deep}${evaluation}${conclusion}<p class="note"><strong>Cruzamento de fontes (${sources.length}):</strong> ${sources.join(" · ")}. ${mp.every(v=>v!==null)?(isHockey?`Modelo JG vencedor casa/visitante: ${pct(mp[0])} / ${pct(mp[2])}`:`Modelo JG 1/X/2: ${mp.map(v=>pct(v)).join(" / ")}`):"Modelo JG: sem dados"}${fair?` · mercado sem margem: ${fair.map(v=>pct(v)).join(" / ")}`:""}${mw?` · Moneyway: ${mw.shares.map(v=>pct(v)).join(" / ")}`:""}${agree!==null?` · concordância mercado/Moneyway: ${agree}%`:""}${agreeModel!==null?` · concordância Modelo JG/Moneyway: ${agreeModel}%`:""}${m._consensus?` · consenso tipsters/mercado (${m._consensus.total} fontes, concordância ${m._consensus.agree}/${m._consensus.total}): ${m._consensus.avg.map(v=>pct(v)).join(" / ")} — sinal peso baixo, contexto JG manda`:" · consenso tipsters/mercado: sem dados"}${mwDiv?` · divergência dinheiro−modelo (pp): 1 ${mwDiv[0]>=0?"+":""}${mwDiv[0].toFixed(1)} / X ${mwDiv[1]>=0?"+":""}${mwDiv[1].toFixed(1)} / 2 ${mwDiv[2]>=0?"+":""}${mwDiv[2].toFixed(1)} — sinal: ${mwSignal}`:""}.${sdb?` · TheSportsDB confirma o jogo (${esc(sdb.strLeague||"")}${sdb.intHomeScore!==null&&sdb.intHomeScore!==undefined&&sdb.intHomeScore!==""?`, resultado registado ${esc(sdb.intHomeScore)}-${esc(sdb.intAwayScore)}`:""})`:""}${xnews.length?` · Notícias BBC/Sky sobre as equipas: ${xnews.slice(0,2).map(a=>`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.source)}: ${esc(a.headline)}</a>`).join(" · ")}`:""}. <a href="https://www.flashscore.pt/odds/" target="_blank" rel="noopener">Comparar no Flashscore</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(m.home+" "+m.away+" convocatória lesões site oficial clube competição")}" target="_blank" rel="noopener">Confirmar convocatórias/lesões em fonte oficial</a></p>`})()}</details>`}).join("");
  $("topSelections").innerHTML=matches.length?leituraJornadaHtml(analysed)+`<p class="note">Moneyway encontrado para <strong>${moneywayGames} de ${matches.length}</strong> jogos selecionados e cruzado só como apoio de peso baixo (0,03): contexto/prestação decide, dinheiro/odds nunca decidem sozinhos.</p>`+table("Seleções mais fortes pelo contexto/prestação (odd alta pode ser apontada)",bestProb)+drawsHtml+table("Remates, remates à baliza e cantos pela prestação (odd estimada, a confirmar Betano/Betclic)",statSelections)+statsHtml:"<p>Seleciona pelo menos um jogo com odds.</p>";
  }catch(e){$("analysisIntro").textContent="Erro na análise: "+(e&&e.message?e.message:e);console.error(e)}
- renderOpportunities();renderHistory();showTab("analysis");
+ recordProspective();updateClosingOdds();renderOpportunities();renderHistory();showTab("analysis");
 }
 let variantLevel=0;
 function matchKey(s){const parts=String(s.match).split(" x ");return parts.map(x=>[...canonicalTeamTokens(x)].sort().join(" ")).join("|")+"|"+String(s.kickoff).slice(0,10)}
@@ -1539,7 +1539,50 @@ function sameSelectionFixture(a,b){
 }
 function rng(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 function loadHistory(){try{const h=JSON.parse(localStorage.getItem("jgHistory")||"[]");return Array.isArray(h)?h.filter(x=>x&&typeof x==="object"):[]}catch(e){return[]}}
-function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push({key,match:s.match,label:s.label,prob:s.prob,odd:shownOdd(s),market:s.market||'',league:s.league||'',sport:s.isHockey?'NHL':'Futebol',real:!!s.real,recordedAt:new Date().toISOString(),kickoff:s.kickoff,result:null,closingOdd:null})});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-500)))}catch(e){}}
+
+const MODEL_VERSION="JG-fase4-2026.12 (1X2+Over2.5 validados; Platt>65%; Ambas marcam sem recomendação)";
+// Fase 5: registo prospetivo imutável. Só mercados validados (1X2, +/-2,5),
+// só antes do apito. Chave existente nunca é sobrescrita.
+function recordProspective(){
+ try{
+  const now=Date.now(),h=loadHistory(),seen=new Set(h.map(x=>x.key));let added=0;
+  analysed.forEach(x=>{
+   const m=x.match;if(!m||new Date(m.kickoffAt).getTime()<=now)return;
+   const complete=[m.oddsHome,m.oddsDraw,m.oddsAway].every(v=>v>1);
+   const overround=complete?[m.oddsHome,m.oddsDraw,m.oddsAway].reduce((t,v)=>t+1/v,0):null;
+   x.selections.filter(sel=>sel.market==="1X2"||(sel.market==="Golos"&&/de 2,5 golos/.test(sel.label))).forEach(sel=>{
+    const key="P5|"+sel.match+"|"+sel.label+"|"+String(sel.kickoff).slice(0,10);
+    if(seen.has(key))return;seen.add(key);
+    const o=shownOdd(sel),real=!!sel.real,ev=real&&o>1?sel.prob*o-1:null;
+    const idx=sel.label.startsWith("1 ·")?0:sel.label.startsWith("X ·")?1:sel.label.startsWith("2 ·")?2:-1;
+    h.push({key,match:sel.match,label:sel.label,prob:sel.prob,odd:o,market:sel.market,league:sel.league||"",sport:"Futebol",real,
+     bookmaker:real?(sel.oddSource||"real"):"estimada (sem EV real)",recordedAt:new Date(now).toISOString(),kickoff:sel.kickoff,
+     modelVersion:MODEL_VERSION,category:ev!==null&&ev>0?"B":"C",ev,
+     implied:o>1?1/o:null,noMarginProb:complete&&idx>=0?(1/[m.oddsHome,m.oddsDraw,m.oddsAway][idx])/overround:null,
+     result:null,closingOdd:null,closingAt:null});
+    added++;
+   });
+  });
+  if(added)localStorage.setItem("jgHistory",JSON.stringify(h.slice(-5000)));
+ }catch(e){}
+}
+// Odd de fecho: última odd real vista nos 30 min antes do apito (1X2).
+function updateClosingOdds(){
+ try{
+  const now=Date.now(),h=loadHistory();let changed=false;
+  h.forEach(x=>{
+   if(x.result!==null||!x.real)return;
+   const ko=new Date(x.kickoff).getTime();
+   if(now>=ko||ko-now>30*60000)return;
+   const m=allMatches.find(m=>`${m.home} x ${m.away}`===x.match&&Math.abs(new Date(m.kickoffAt)-ko)<36e5);
+   if(!m)return;
+   const o=x.label.startsWith("1 ·")?m.oddsHome:x.label.startsWith("X ·")?m.oddsDraw:x.label.startsWith("2 ·")?m.oddsAway:null;
+   if(o>1&&(x.closingOdd!==o)){x.closingOdd=o;x.closingAt=new Date(now).toISOString();changed=true}
+  });
+  if(changed)localStorage.setItem("jgHistory",JSON.stringify(h));
+ }catch(e){}
+}
+function recordPredictions(legs){try{const h=loadHistory(),seen=new Set(h.map(x=>x.key));legs.forEach(s=>{const key=s.match+"|"+s.label+"|"+String(s.kickoff).slice(0,10);if(!seen.has(key))h.push({key,match:s.match,label:s.label,prob:s.prob,odd:shownOdd(s),market:s.market||'',league:s.league||'',sport:s.isHockey?'NHL':'Futebol',real:!!s.real,recordedAt:new Date().toISOString(),kickoff:s.kickoff,result:null,closingOdd:null})});localStorage.setItem("jgHistory",JSON.stringify(h.slice(-5000)))}catch(e){}}
 function settleHistory(){const h=loadHistory();let changed=false;h.forEach(x=>{if(x.result!==null)return;const m=allMatches.find(m=>m.status==="FT"&&`${m.home} x ${m.away}`===x.match&&Math.abs(new Date(m.kickoffAt)-new Date(x.kickoff))<3*864e5); // mesma data: nunca liquidar com outro jogo entre as mesmas equipasif(!m||m.scoreH===null)return;const L=x.label;let r=null;
  if(L.startsWith("1 ·"))r=m.scoreH>m.scoreA;else if(L.startsWith("X ·")||L.startsWith("Empate possível"))r=m.scoreH===m.scoreA;else if(L.startsWith("2 ·"))r=m.scoreA>m.scoreH;
  else if(/Mais de ([\d,]+) golos/.test(L))r=(m.scoreH+m.scoreA)>parseFloat(L.match(/Mais de ([\d,]+)/)[1].replace(",","."));
@@ -1808,19 +1851,33 @@ function renderOpportunities(){
   <p class="note">Simulação não é garantia. Incerteza alarga com confiança baixa, alertas e odd estimada. Notícias: cruzadas BBC/Sky/ESPN na análise profunda, rumores não contam como facto; sem confirmação oficial, impacto fica limitado.</p>`;
 }
 function renderHistory(){
- const el=$("historyPanel");if(!el)return;const h=settleHistory();const done=h.filter(x=>x.result!==null);
- if(!done.length){el.innerHTML=`<p>${h.length} previsões registadas, 0 liquidadas — sem dados de desempenho ainda. Não invento ROI.</p>`;return}
+ const el=$("historyPanel");if(!el)return;updateClosingOdds();const h=settleHistory();const done=h.filter(x=>x.result!==null);
+ const catB=h.filter(x=>x.category==="B").length,catC=h.filter(x=>x.category==="C").length;
+ const head=`<p class="note">Modelo: <strong>${esc(MODEL_VERSION)}</strong> · registadas <strong>${h.length}</strong> (A estatísticas: todas · B valor EV&gt;0 odd real: ${catB} · C sem valor: ${catC}) · liquidadas <strong>${done.length}</strong> · pendentes ${h.length-done.length}. Acerto ≠ rentabilidade.</p>`;
+ if(!done.length){el.innerHTML=head+`<p>0 liquidadas — sem dados de desempenho ainda. Não invento ROI nem declaro rentabilidade.</p>`;return}
+ const wilson=(w,n)=>{if(!n)return"—";const z=1.96,ph=w/n,d=1+z*z/n,c=(ph+z*z/(2*n))/d,m=z*Math.sqrt(ph*(1-ph)/n+z*z/(4*n*n))/d;return pct(Math.max(0,c-m))+"–"+pct(Math.min(1,c+m))};
+ const meanCI=v=>{if(v.length<2)return v.length?pct(v[0]):"sem dados";const mu=v.reduce((t,x)=>t+x,0)/v.length,sd=Math.sqrt(v.reduce((t,x)=>t+(x-mu)**2,0)/(v.length-1)),m=1.96*sd/Math.sqrt(v.length);return pct(mu)+" (IC95% "+pct(mu-m)+" a "+pct(mu+m)+", n="+v.length+")"};
  const hit=done.reduce((t,x)=>t+x.result,0)/done.length;
  const brier=done.reduce((t,x)=>t+Math.pow(x.prob-x.result,2),0)/done.length;
- const ll=-done.reduce((t,x)=>{const p=Math.min(.999,Math.max(.001,x.prob));return t+(x.result?Math.log(p):Math.log(1-p))},0)/done.length;
- const withOdd=done.filter(x=>x.odd>1&&x.real!==false); // ROI só com odd real registada; estimada (1/prob) daria EV≈0 artificialconst profit=withOdd.reduce((t,x)=>t+(x.result?x.odd-1:-1),0);
- const clv=done.filter(x=>x.odd>1&&x.closingOdd>1);
- const byMarket={},byLeague={},bySport={};done.forEach(x=>{[[byMarket,x.market],[byLeague,x.league],[bySport,x.sport]].forEach(([o,k])=>{k=k||"—";o[k]=o[k]||{n:0,w:0};o[k].n++;o[k].w+=x.result})});const fmtB=o=>Object.entries(o).map(([k,v])=>esc(k)+" "+v.w+"/"+v.n).join(" · ");
- el.innerHTML=`<div class="summary"><div class="kpi"><small>Liquidadas</small><strong>${done.length}</strong></div>
- <div class="kpi"><small>Acerto</small><strong>${pct(hit)}</strong></div>
- <div class="kpi"><small>ROI stake plana</small><strong>${withOdd.length?pct(profit/withOdd.length):"sem dados"}</strong></div>
+ const ll=-done.reduce((t,x)=>{const q=Math.min(.999,Math.max(.001,x.prob));return t+(x.result?Math.log(q):Math.log(1-q))},0)/done.length;
+ const withOdd=done.filter(x=>x.odd>1&&x.real!==false);
+ const profits=withOdd.map(x=>x.result?x.odd-1:-1);
+ const roi=withOdd.length?profits.reduce((t,x)=>t+x,0)/withOdd.length:null;
+ const clvVals=done.filter(x=>x.odd>1&&x.closingOdd>1).map(x=>x.odd/x.closingOdd-1);
+ // Modelo vs mercado: Brier modelo vs sem-margem real vs base simples, mesmo subconjunto
+ const vs=done.filter(x=>x.noMarginProb>0&&x.noMarginProb<1);
+ const brierOf=(arr,f)=>arr.length?arr.reduce((t,x)=>t+Math.pow(f(x)-x.result,2),0)/arr.length:null;
+ const baseRate=vs.length?vs.reduce((t,x)=>t+x.result,0)/vs.length:null;
+ const vsTxt=vs.length?`Modelo vs mercado (n=${vs.length} com 1X2 completo): Brier modelo ${brierOf(vs,x=>x.prob).toFixed(3)} · mercado sem margem ${brierOf(vs,x=>x.noMarginProb).toFixed(3)} · base simples ${brierOf(vs,()=>baseRate).toFixed(3)}. Menor é melhor; só com amostra grande isto prova acrescentar informação ao mercado.`:"Modelo vs mercado: sem dados (precisa de previsões 1X2 liquidadas com mercado completo registado).";
+ const group=keyFn=>{const o={};done.forEach(x=>{const k=keyFn(x)||"—";o[k]=o[k]||{n:0,w:0,pr:[]};o[k].n++;o[k].w+=x.result;if(x.odd>1&&x.real!==false)o[k].pr.push(x.result?x.odd-1:-1)});return Object.entries(o).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>esc(k)+": "+v.w+"/"+v.n+" ("+pct(v.w/v.n)+")"+(v.pr.length?", ROI "+pct(v.pr.reduce((t,y)=>t+y,0)/v.pr.length)+" n="+v.pr.length:"")).join(" · ")};
+ el.innerHTML=head+`<div class="summary"><div class="kpi"><small>Liquidadas</small><strong>${done.length}</strong></div>
+ <div class="kpi"><small>Acerto (IC95%)</small><strong>${pct(hit)}</strong></div>
+ <div class="kpi"><small>ROI/yield stake plana</small><strong>${roi===null?"sem dados":pct(roi)}</strong></div>
  <div class="kpi"><small>Brier / LogLoss</small><strong>${brier.toFixed(3)} / ${ll.toFixed(3)}</strong></div></div>
- <p class="note">CLV: ${clv.length?clv.length+" com odd de fecho, média "+pct(clv.reduce((t,x)=>t+(x.odd/x.closingOdd-1),0)/clv.length):"sem dados de odd de fecho registada"} · Por mercado: ${fmtB(byMarket)} · Por liga: ${fmtB(byLeague)} · Por modalidade: ${fmtB(bySport)} · Amostra só de pernas de múltiplas geradas (viés de seleção; não prova rentabilidade)</p>`;
+ <p class="note">Acerto IC95% Wilson: ${wilson(done.reduce((t,x)=>t+x.result,0),done.length)} · ROI: ${meanCI(profits)} (só odd real) · CLV médio: ${clvVals.length?meanCI(clvVals):"sem dados de odd de fecho (capturada se abrires o site nos 30 min antes do apito)"}.</p>
+ <p class="note">${vsTxt}</p>
+ <p class="note">Por mercado: ${group(x=>x.market)}<br>Por liga: ${group(x=>x.league)}<br>Por mês: ${group(x=>String(x.kickoff).slice(0,7))}<br>Por categoria: ${group(x=>x.category?("Cat. "+x.category):"múltiplas (antigo)")}</p>
+ <p class="note">${done.length<100?"⚠ Amostra pequena ("+done.length+" liquidadas): não declara rentabilidade nem altera o modelo.":""} Registo inclui falhadas; previsões nunca reescritas. Viés: só jogos analisados neste aparelho.</p>`;
  renderCalibration();
 }
 
@@ -1993,6 +2050,7 @@ $("search").oninput=renderGames;
 $("allLeagues").onclick=()=>{selectedLeagues=new Set([...catalogLeagues,...dayMatches().map(m=>m.leagueLabel)]);syncSelectedGames();renderLeagues();renderGames()};
 $("noLeagues").onclick=()=>{selectedLeagues.clear();syncSelectedGames();renderLeagues();renderGames()};
 $("analyseBtn").onclick=analyseSelected;
+{const eb=$("exportHistory");if(eb)eb.onclick=()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),modelVersion:MODEL_VERSION,predictions:loadHistory()},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="jg-tips-registo-prospetivo.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};}
 $("buildBtn").onclick=()=>{variantLevel=0;buildMultiples()};
 $("rebuildBtn").onclick=()=>{seed=Date.now()%100000;variantLevel=Math.min(5,variantLevel+1);buildMultiples()};
 function labelDays(){
