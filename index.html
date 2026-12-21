@@ -224,7 +224,7 @@ img,pre{max-width:100%}pre{overflow-x:auto}
 <div id="opportunitiesList"><p>Analisa jogos primeiro (passo 2).</p></div></div></section>
 <section id="tab-history" class="hidden"><div class="card"><h2>Histórico e desempenho</h2>
 <p class="note"><strong>Fase 5.1 — registo prospetivo protegido.</strong> Cada previsão tem ID único, timestamp UTC, versão do modelo, probabilidade, mercado, odd, fonte, estado pré-jogo e hash de integridade; resultados/odd de fecho entram como eventos novos, sem reescrever o original. Backup JSON completo com verificação de hash, importação sem duplicados e registo de versões de backup. Mantém-se local neste aparelho com backups verificáveis; exporta regularmente.  Ao analisar, todas as previsões 1X2 e Mais/Menos de 2,5 golos de jogos ainda não começados são registadas com data/hora exatas, versão do modelo, casa/fonte e odd real ou estimada rotulada — nunca alteradas retroativamente nem apagadas por falharem (só resultado e odd de fecho são acrescentados depois). Categorias: A estatísticas (todas) · B valor (EV&gt;0 só com odd Betclic PT real) · C sem valor. Registo neste aparelho (localStorage), exportável em JSON; não é servidor — se limpares os dados do browser, perde-se. Rentabilidade não se declara com amostras pequenas.</p><button class="secondary" id="exportHistory" type="button">Exportar backup completo (JSON)</button> <button class="secondary" id="importHistoryBtn" type="button">Importar backup</button> <input type="file" id="importHistoryFile" accept="application/json,.json" class="hidden"> <button class="secondary" id="verifyHistory" type="button">Verificar integridade</button><p class="note" id="backupStatus"></p><div id="backupInfo"></div>
-<p class="note"><strong>Fase 9.2 — validação prospetiva, CLV e aprendizagem.</strong> Múltiplas geradas com jogos por começar ficam registadas imutáveis (pernas, odd total, probabilidade conjunta, correlação/exposição, fundamentação e versão) e liquidadas por perna; simples e múltiplas separados. Calibração 0–35/35–50/50–65/65–80/80–100% com Brier/Log Loss; comparação independente Poisson vs mercado sem margem vs probabilidade final na mesma amostra; CLV só com odd de fecho Betclic PT verificável do mesmo mercado. Sugestões de aprendizagem nunca alteram o modelo automaticamente.</p><div id="historyPanel"><p>Sem dados ainda.</p></div></div></section>
+<p class="note"><strong>Fase 9.2 — validação prospetiva, CLV e aprendizagem.</strong> Múltiplas geradas com jogos por começar ficam registadas imutáveis (pernas, odd total, probabilidade conjunta, correlação/exposição, fundamentação e versão) e liquidadas por perna; simples e múltiplas separados. Calibração 0–35/35–50/50–65/65–80/80–100% com Brier/Log Loss; comparação independente Poisson vs mercado sem margem vs probabilidade final na mesma amostra; CLV só com odd de fecho Betclic PT verificável do mesmo mercado. Sugestões de aprendizagem nunca alteram o modelo automaticamente. <strong>Auditoria matemática 9.2:</strong> EV ajustado negativo nunca é oportunidade recomendada (visível só como análise sem valor esperado positivo); odd justa = 1/probabilidade ajustada, retorno esperado = probabilidade ajustada × odd, EV = retorno − 1; só 1X2 e Mais/Menos 2,5 são mercados validados, restantes experimentais.</p><div id="historyPanel"><p>Sem dados ainda.</p></div></div></section>
 </main>
 
 <footer>
@@ -319,6 +319,73 @@ const shownOdd=s=>Math.round(Number(s&&s.odd)*100)/100;
 const productOdds=legs=>legs.reduce((a,s)=>a*shownOdd(s),1);
 const productProb=legs=>legs.reduce((a,s)=>a*(Number(s.prob)||0),1);
 function verifyCombo(r){r.total=productOdds(r.legs);r.prob=productProb(r.legs);r.ev=r.total*r.prob;r.evRet=r.ev-1;return r} // r.ev=retorno bruto/€1; EV=r.evRet=prob×odd−1
+
+// ===== Fase 9.2 auditoria matemática (valor real e qualidade) =====
+// AUDIT92-BEGIN
+// Regra de valor: EV ajustado negativo NUNCA é oportunidade recomendada.
+// Fica visível na análise como "sem valor esperado positivo". Probabilidade
+// elevada != valor. Mercados validados: só 1X2 e Mais/Menos 2,5 (Fase 4);
+// todos os outros são experimentais até amostra prospetiva suficiente.
+function marketValidationClass(sel){
+ if(!sel||sel.exploratory||!Number.isFinite(sel.prob))return "dados insuficientes";
+ if(sel.market==="1X2"||(sel.market==="Golos"&&/de 2,5 golos/.test(sel.label||"")))return "validado";
+ return "experimental";
+}
+function auditMath(prob,totalOdd){ // consistência obrigatória
+ const ok=Number.isFinite(prob)&&prob>0&&prob<=1&&Number.isFinite(totalOdd)&&totalOdd>1;
+ if(!ok)return{ok:false,fairOdd:null,expectedReturn:null,ev:null};
+ const fairOdd=1/prob,expectedReturn=prob*totalOdd,ev=expectedReturn-1;
+ return{ok:true,fairOdd,expectedReturn,ev,
+  consistent:Math.abs(fairOdd*prob-1)<1e-9&&Math.abs(ev-(expectedReturn-1))<1e-12};
+}
+// Ajustamento correlação/incerteza/dados: fórmula única (antes duplicada
+// inline em classifyCombo). adj = prob x (1 - penUnc - penConc - penData)
+function comboAdjustment(legs,prob){
+ const n=Math.max(1,legs.length);
+ const unc=legs.reduce((a,x)=>a+((x.confidence==="alta"?.04:x.confidence==="média-alta"?.06:x.confidence==="média"?.08:.13)+((x.flags||[]).length*.015)+(x.real?0:.04)),0)/n;
+ const leagues={};legs.forEach(x=>leagues[x.league]=(leagues[x.league]||0)+1);
+ const conc=Math.max(0,...Object.values(leagues))/n;
+ const dataQ=legs.reduce((a,x)=>a+((x.contextScore||0)/100)*.5+(x.real?.3:0)+(x.confidence==="baixa"?0:.2),0)/n;
+ const penUnc=Math.min(.18,unc*.7),penConc=Math.min(.12,Math.max(0,conc-.34)*.25),penData=Math.min(.10,Math.max(0,.55-dataQ)*.25);
+ const factor=1-penUnc-penConc-penData;
+ return{unc,conc,dataQ,penUnc,penConc,penData,factor,adj:prob*factor};
+}
+function correlationAudit(legs){
+ const games=new Set(legs.map(x=>pairKey(x)));
+ const sameGamePairs=legs.length-games.size; // >0 = mercados do mesmo jogo
+ const leagueCounts={},marketCounts={};
+ legs.forEach(x=>{leagueCounts[x.league]=(leagueCounts[x.league]||0)+1;marketCounts[x.market]=(marketCounts[x.market]||0)+1});
+ const maxLeague=Math.max(0,...Object.values(leagueCounts));
+ const maxMarket=Math.max(0,...Object.values(marketCounts));
+ return{games:games.size,sameGamePairs,maxLeague,maxMarket,
+  // Independência só é assumida entre jogos DIFERENTES; mesmo jogo nunca
+  // entra na mesma múltipla (bloqueado no construtor) porque mercados do
+  // mesmo jogo partilham a mesma evidência e não há modelo conjunto.
+  independenceAssumed:sameGamePairs===0,
+  sharedEvidence:maxLeague>1?"mesma liga x"+maxLeague+" (contexto/calendário partilhados, penalizado via concentração)":maxMarket>1?"mesmo mercado x"+maxMarket+" (erro de modelo correlacionado possível)":"sem evidência partilhada evidente"};
+}
+function comboAudit(r){
+ const legs=(r&&r.legs)||[];
+ const prob=legs.length?legs.reduce((a,x)=>a*(Number(x.prob)||0),1):NaN;
+ const total=legs.length?legs.reduce((a,x)=>a*shownOdd(x),1):NaN;
+ const adjInfo=comboAdjustment(legs,prob);
+ const before=auditMath(prob,total),after=auditMath(adjInfo.adj,total);
+ const classes=legs.map(marketValidationClass);
+ const allBetclic=legs.length>0&&legs.every(x=>isBetclicReal(x));
+ const corr=correlationAudit(legs);
+ let state,recommended=false;
+ if(!before.ok||!after.ok||classes.includes("dados insuficientes")||legs.some(x=>!x.real))
+  state="Dados insuficientes"; // EV não verificável sem odd real/dados
+ else if(classes.includes("experimental"))state="Mercado experimental";
+ else if(adjInfo.adj>=.30)state=after.ev>=0?"Elevada probabilidade, com valor":"Elevada probabilidade, sem valor";
+ else state=after.ev>=0?"Probabilidade moderada, com valor":"Probabilidade moderada, sem valor";
+ // Recomendada só com EV ajustado >=0, odds Betclic PT reais e mercados
+ // validados. EV ajustado negativo nunca é oportunidade recomendada.
+ recommended=Boolean(after.ok&&after.ev>=0&&allBetclic&&classes.every(c=>c==="validado")&&corr.sameGamePairs===0);
+ return{prob,total,adj:adjInfo.adj,adjInfo,before,after,classes,allBetclic,corr,state,recommended,
+  evAdj:after.ev,fairOddAdj:after.fairOdd,expectedReturnAdj:after.expectedReturn};
+}
+// AUDIT92-END
 const productNote=legs=>`produto verificado: ${legs.map(s=>odd(shownOdd(s))).join(" × ")} = <strong>${odd(productOdds(legs))}</strong>`;
 function leagueLabel(m){return leagueNames[m.leagueCode]||m.leagueCode||m.league||"Futebol"}
 function fmtTime(iso){const d=new Date(iso);return Number.isFinite(d.getTime())?d.toLocaleString("pt-PT",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"hora por confirmar"}
@@ -2382,9 +2449,10 @@ async function buildMultiples(){try{
    const conc=Math.max(...Object.values(leagues))/n; // correlação/concentração
    const dataQ=r.legs.reduce((a,s)=>a+((s.contextScore||0)/100)*.5+(s.real?.3:0)+(s.confidence==="baixa"?0:.2),0)/n;
    const evRet=r.ev-1;
-   // Probabilidade ajustada só para classificar: penaliza incerteza/correlação/
-   // dados fracos, mas com teto — nunca transforma prob. alta em agressiva.
-   const adj=r.prob*(1-Math.min(.18,unc*.7)-Math.min(.12,Math.max(0,conc-.34)*.25)-Math.min(.10,Math.max(0,.55-dataQ)*.25));
+   // Probabilidade ajustada (fórmula única comboAdjustment): penaliza
+   // incerteza/correlação/dados fracos, com teto — nunca transforma
+   // prob. alta em agressiva.
+   const adj=comboAdjustment(r.legs,r.prob).adj;
    r.metrics={avgCtx,weakest,unc,conc,dataQ,evRet,adj,evAdj:adj*r.total-1,estimated:r.legs.filter(x=>!x.real).length};
    // Guardas monotónicas por probabilidade conjunta real:
    if(adj>=.30&&weakest>=.50)return"Elevada probabilidade";
@@ -2657,13 +2725,14 @@ async function buildMultiples(){try{
      maxMarketExposure:Math.max(0,...r.legs.map(s=>marketCounts[s.market]||0))};
   });
  }
- $("multiplesList").innerHTML=results.length?results.map(r=>`
-  <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name}</h3>
-  <p class="note">${r.fallbackTier?`<strong>Fallback nível ${r.fallbackTier}</strong> (limiares relaxados só o necessário para completar as 5; mercados sólidos, sem repetir jogos) · `:""}${r.legs.length} seleções (${r.uniqueGames} jogos únicos · ${r.uniqueLegs} seleções únicas${r.reusedKeys&&r.reusedKeys.size?` · ♻ ${r.reusedKeys.size} reutilizada(s) noutra categoria`:""}) · correlação entre múltiplas: ${r.corr&&r.corr.maxCorr>0?`${Math.round(r.corr.maxCorr*100)}% das seleções partilhadas com ${esc(r.corr.corrName)}${r.corr.joint!==null?` · prob. conjunta das duas (seleções únicas): ${pct(r.corr.joint)}`:" · ⚠ mesmo jogo com seleção diferente — sem modelo conjunto, não assumir independência"}`:"sem seleções partilhadas"} · exposição máxima: jogo ×${r.corr?r.corr.maxGameExposure:1} · equipa ×${r.corr?r.corr.maxTeamExposure:1} · mercado ×${r.corr?r.corr.maxMarketExposure:1} · probabilidade conjunta (independência entre jogos) ${pct(r.prob)} · ajustada correlação/incerteza ${pct(r.metrics.adj)} · EV ajustado ${r.metrics.evAdj>=0?"+":""}${(r.metrics.evAdj*100).toFixed(1)}%${r.metrics.estimated?` · ⚠ ${r.metrics.estimated} perna(s) com odd estimada: EV não verificável nessa parte`:""} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1: €${r.ev.toFixed(2)} · perna mais fraca: ${esc([...r.legs].sort((a,b)=>a.prob-b.prob)[0].label)} (${pct(Math.min(...r.legs.map(s=>s.prob)))}) · risco de pelo menos uma falhar: ${pct(1-r.prob)} · odd justa conjunta ${odd(1/Math.max(r.prob,.0001))} · classificação: prob. ajustada ${pct(r.metrics.adj)} (incerteza ±${pct(r.metrics.unc)}, qualidade dados ${Math.round(r.metrics.dataQ*100)}/100, EV ${r.metrics.evRet>=0?"+":""}${(r.metrics.evRet*100).toFixed(1)}%) · concentração: ${(()=>{const c={};r.legs.forEach(x=>c[x.league]=(c[x.league]||0)+1);const mx=Math.max(...Object.values(c));return mx>1?mx+' seleções da mesma liga (correlação de contexto — probabilidade conjunta assume independência entre jogos distintos, risco real pode ser maior)':'sem concentração por liga; jogos distintos, correlação baixa assumida e assinalada'})()} · ${productNote(r.legs)}</p></div>
+ $("multiplesList").innerHTML=results.length?results.map(r=>{const au=comboAudit(r);r._audit=au;return `
+  <article class="multiple"><div class="multiple-head"><div><h3>${r.target.name} — ${au.state}${au.recommended?" · oportunidade recomendada":/sem valor/.test(au.state)?" · sem valor esperado positivo — análise, não recomendação":" · análise, não recomendação"}</h3>
+  <p class="note"><strong>Auditoria matemática 9.2:</strong> prob. conjunta ${pct(au.prob)} → ajustada ${pct(au.adj)} = ${pct(au.prob)} × (1 − incerteza ${(au.adjInfo.penUnc*100).toFixed(1)}% − concentração/correlação ${(au.adjInfo.penConc*100).toFixed(1)}% − dados ${(au.adjInfo.penData*100).toFixed(1)}%) · odd justa ajustada = 1/${pct(au.adj)} = ${odd(au.fairOddAdj)} (antes do ajustamento ${odd(au.before.fairOdd)}) · retorno esperado/€1 = prob. ajustada × odd total = €${au.expectedReturnAdj===null?"—":au.expectedReturnAdj.toFixed(2)} (antes €${au.before.expectedReturn===null?"—":au.before.expectedReturn.toFixed(2)}) · EV ajustado = retorno − 1 = ${au.evAdj===null?"não verificável":(au.evAdj>=0?"+":"")+(au.evAdj*100).toFixed(1)+"%"} · correlação: ${au.corr.games} jogo(s) diferente(s), mesmo jogo ×${au.corr.sameGamePairs} (mercados do mesmo jogo bloqueados — mesma evidência, sem modelo conjunto; independência só assumida entre jogos diferentes) · ${esc(au.corr.sharedEvidence)} · impacto do ajustamento: ${pct(au.prob)} → ${pct(au.adj)}.</p>
+  <p class="note">${r.fallbackTier?`<strong>Fallback nível ${r.fallbackTier}</strong> (limiares relaxados só o necessário para completar as 5; mercados sólidos, sem repetir jogos) · `:""}${r.legs.length} seleções (${r.uniqueGames} jogos únicos · ${r.uniqueLegs} seleções únicas${r.reusedKeys&&r.reusedKeys.size?` · ♻ ${r.reusedKeys.size} reutilizada(s) noutra categoria`:""}) · correlação entre múltiplas: ${r.corr&&r.corr.maxCorr>0?`${Math.round(r.corr.maxCorr*100)}% das seleções partilhadas com ${esc(r.corr.corrName)}${r.corr.joint!==null?` · prob. conjunta das duas (seleções únicas): ${pct(r.corr.joint)}`:" · ⚠ mesmo jogo com seleção diferente — sem modelo conjunto, não assumir independência"}`:"sem seleções partilhadas"} · exposição máxima: jogo ×${r.corr?r.corr.maxGameExposure:1} · equipa ×${r.corr?r.corr.maxTeamExposure:1} · mercado ×${r.corr?r.corr.maxMarketExposure:1} · probabilidade conjunta (independência entre jogos) ${pct(r.prob)} · ajustada correlação/incerteza ${pct(r.metrics.adj)} · EV ajustado ${r.metrics.evAdj>=0?"+":""}${(r.metrics.evAdj*100).toFixed(1)}%${r.metrics.estimated?` · ⚠ ${r.metrics.estimated} perna(s) com odd estimada: EV não verificável nessa parte`:""} · contexto médio ${Math.round(r.legs.reduce((a,s)=>a+(s.contextScore||0),0)/r.legs.length)}/100 (categoria pelo risco, não pela contagem) · retorno esperado/€1 (ajustado): €${au.expectedReturnAdj===null?"—":au.expectedReturnAdj.toFixed(2)} · perna mais fraca: ${esc([...r.legs].sort((a,b)=>a.prob-b.prob)[0].label)} (${pct(Math.min(...r.legs.map(s=>s.prob)))}) · risco de pelo menos uma falhar: ${pct(1-r.prob)} · odd justa conjunta ajustada ${odd(au.fairOddAdj)} (=1/prob. ajustada; antes ${odd(au.before.fairOdd)}) · classificação: prob. ajustada ${pct(r.metrics.adj)} (incerteza ±${pct(r.metrics.unc)}, qualidade dados ${Math.round(r.metrics.dataQ*100)}/100, EV ${r.metrics.evRet>=0?"+":""}${(r.metrics.evRet*100).toFixed(1)}%) · concentração: ${(()=>{const c={};r.legs.forEach(x=>c[x.league]=(c[x.league]||0)+1);const mx=Math.max(...Object.values(c));return mx>1?mx+' seleções da mesma liga (correlação de contexto — probabilidade conjunta assume independência entre jogos distintos, risco real pode ser maior)':'sem concentração por liga; jogos distintos, correlação baixa assumida e assinalada'})()} · ${productNote(r.legs)}</p></div>
   <div class="bigodd">${odd(r.total)}</div></div>
   ${r.legs.map(s=>`<div class="leg"><div><strong>${esc(s.label)}${r.reusedKeys&&r.reusedKeys.has(s.matchId+"|"+s.label)?' ♻ reutilizada':''}${s.divergenceInfo&&s.divergenceInfo.cls==="divergência fundamentada"?' ⚠ divergência fundamentada':''}${shownOdd(s)<LOW_ODD?' · odd baixa (provável ≠ valor)':''}</strong><span>${esc(s.match)} · ${esc(s.league)} · ${fmtTime(s.kickoff)}</span><span class="meta">${esc(shortRationale(s))}</span>${legDetails(s)}</div>
-  <div style="text-align:right"><strong>${odd(shownOdd(s))}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança estatística ${s.confidenceScore??"—"}/100 (≠ prob. de vitória) · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}${s.marketProb?` · ${esc(s.marketProbSource||"mercado ajustado")} ${pct(s.marketProb)}`:""}${Number.isFinite(s.probPure)?` · modelo pré-encolhimento ${pct(s.probPure)}`:""}${s.lowOdd?` · odd justa ${odd(s.lowOdd.fair)} · EV ${(s.lowOdd.ev*100).toFixed(1)}% · ${esc(s.lowOdd.verdict)}`:""}${s.divergenceInfo&&Math.abs(s.divergence||0)>.14?` · ${esc(s.divergenceInfo.cls)}: ${esc(s.divergenceInfo.reason)}`:""}</span></div></div>`).join("")}
-  </article>`).join(""):`<p><strong>Sem múltiplas fundamentadas nesta geração</strong> — ver diagnóstico abaixo (funil completo e motivo por categoria). Não forcei categorias nem enfraqueci filtros.${lastDiag&&lastDiag.started?` Nota: ${lastDiag.started} jogo(s) do período já começaram/terminaram e ficam fora de pré-jogo; selecionar mais ligas não os traz de volta.`:""}</p>`;
+  <div style="text-align:right"><strong>${odd(shownOdd(s))}</strong><span>${pct(s.prob)} calibrada · contexto ${s.contextScore??"—"}/100 · confiança estatística ${s.confidenceScore??"—"}/100 (≠ prob. de vitória) · confiança ${esc(s.confidence||"baixa")}${s.confidence==="baixa"?" ⚠ dados fracos":""}${s.flags&&s.flags.length?` · ⚠ ${s.flags.length} alerta(s)`:" · zero alertas"} · ${s.oddSource==="Betclic PT · real"?"Betclic PT · real":s.real?"odd real":s.fairOnly?"odd justa":"odd estimada"}${s.marketProb?` · ${esc(s.marketProbSource||"mercado ajustado")} ${pct(s.marketProb)}`:""}${Number.isFinite(s.probPure)?` · modelo pré-encolhimento ${pct(s.probPure)}`:""}${s.lowOdd?` · odd justa ${odd(s.lowOdd.fair)} · EV ${(s.lowOdd.ev*100).toFixed(1)}% · ${esc(s.lowOdd.verdict)}`:""}${s.divergenceInfo&&Math.abs(s.divergence||0)>.14?` · ${esc(s.divergenceInfo.cls)}: ${esc(s.divergenceInfo.reason)}`:""} · mercado ${marketValidationClass(s)}${s.market==="Handicap europeu"?" (3 vias, experimental)":""} · odd justa ${odd(s.prob>0?1/s.prob:null)} · EV ${isBetclicReal(s)?((s.prob*shownOdd(s)-1)>=0?"+":"")+((s.prob*shownOdd(s)-1)*100).toFixed(1)+"% (Betclic PT real)":"não verificável (sem odd Betclic PT real)"}${Number.isFinite(s.marketProb)?` · divergência modelo−mercado sem margem ${((s.prob-s.marketProb)*100)>=0?"+":""}${((s.prob-s.marketProb)*100).toFixed(1)}pp${/overround real ([\d.]+)%/.test(s.marketProbSource||"")?` · margem real da linha ${(parseFloat((s.marketProbSource.match(/overround real ([\d.]+)%/)||[])[1])-100).toFixed(1)}%`:""}`:""}</span></div></div>`).join("")}
+  </article>`}).join(""):`<p><strong>Sem múltiplas fundamentadas nesta geração</strong> — ver diagnóstico abaixo (funil completo e motivo por categoria). Não forcei categorias nem enfraqueci filtros.${lastDiag&&lastDiag.started?` Nota: ${lastDiag.started} jogo(s) do período já começaram/terminaram e ficam fora de pré-jogo; selecionar mais ligas não os traz de volta.`:""}</p>`;
  const mountedCats=new Set(results.map(r=>riskLabel(r)));
  const missingCats=["Elevada probabilidade","Equilibrada","Agressiva","Elevado retorno potencial"].filter(c=>!mountedCats.has(c));
  if(missingCats.length)$("multiplesList").innerHTML+=`<p class="note"><strong>Categorias não montadas:</strong> ${missingCats.join(", ")} — sem oportunidades fundamentadas suficientes nessa faixa de risco. Não forcei.</p>`;
@@ -2692,10 +2761,19 @@ function auditSelection(s){
  const lo=Math.max(.01,s.prob-width),hi=Math.min(.97,s.prob+width);
  const checks=[["dados/contexto", (s.contextScore||0)>=45],["confiança não-baixa",s.confidence!=="baixa"],["sem alertas graves",!(s.flags||[]).some(f=>(f.sev||1)>=2)],["odd Betclic PT real"+(o<LOW_ODD?" (baixa: provável ≠ valor, EV decide)":""),isBetclicReal(s)&&(!s.lowOdd||s.lowOdd.eligible)],["prob. > implícita",implied!==null&&s.prob>implied],["EV positivo mesmo no limite inferior",lo*o-1>0],["divergência não bloqueada",!divergenceBlocked(s)]];
  const passed=checks.filter(c=>c[1]).length;
+ // Fase 9.2 auditoria: EV ajustado usa o limite inferior da incerteza.
+ // EV ajustado negativo nunca é oportunidade recomendada, mesmo com EV
+ // pontual positivo. Só mercados validados (1X2/Over 2,5) podem ser valor;
+ // restantes são experimentais sem recomendação até validação própria.
+ const evAdj=lo*o-1,marketClass=marketValidationClass(s);
  let cat="Sem valor / não apostar";
- if(isBetclicReal(s)&&passed===checks.length&&ev>=.08)cat="Valor elevado";else if(isBetclicReal(s)&&passed>=checks.length-1&&ev>0&&!divergenceBlocked(s))cat="Valor moderado"; // Fase 7: valor só contra odd Betclic PT apostável
+ if(marketClass==="experimental")cat="Mercado experimental — sem recomendação";
+ else if(marketClass==="dados insuficientes"||!isBetclicReal(s))cat="Dados insuficientes — sem recomendação";
+ else if(evAdj<0)cat="Sem valor esperado positivo (EV ajustado negativo)";
+ else if(passed===checks.length&&ev>=.08)cat="Valor elevado";
+ else if(passed>=checks.length-1&&ev>0&&!divergenceBlocked(s))cat="Valor moderado";
  const probPure=Number.isFinite(s.probPure)?s.probPure:s.probRaw;
- return {implied,ev,evPure:Number.isFinite(probPure)?probPure*o-1:null,probPure,fairOdd,lo,hi,checks,passed,cat};
+ return {implied,ev,evAdj,marketClass,recommended:cat==="Valor elevado"||cat==="Valor moderado",evPure:Number.isFinite(probPure)?probPure*o-1:null,probPure,fairOdd,lo,hi,checks,passed,cat};
 }
 function simBivariate10k(lh,la,seedBase){
  // Poisson bivariado com choque comum (correlação de ritmo) + 10.000 simulações
@@ -2717,7 +2795,7 @@ function renderOpportunities(){
  if(!analysed.length){el.innerHTML="<p>Analisa jogos primeiro (passo 2). Sem análise, sem recomendações.</p>";return}
  const all=analysed.flatMap(x=>x.selections).filter(s=>s.odd>1&&s.foundation>=2&&!/resultado correto/i.test(s.label)&&!/cart/i.test(s.label))
   .map(s=>({s,a:auditSelection(s)})).sort((x,y)=>(y.a.cat==="Valor elevado")-(x.a.cat==="Valor elevado")||y.a.ev-x.a.ev);
- const good=all.filter(x=>x.a.cat!=="Sem valor / não apostar").slice(0,15);
+ const good=all.filter(x=>x.a.recommended).slice(0,15); // só EV ajustado>=0, Betclic real, mercado validado
  const sims=analysed.filter(x=>x.match.sport!=="hockey").slice(0,5).map(x=>{
   const top=[...x.selections].sort((a,b)=>b.score-a.score)[0];const lh=top?.expectedHomeGoals||1.3,la=top?.expectedAwayGoals||1.1;
   const sim=simBivariate10k(lh,la,Math.abs([...x.match.home].reduce((t,c)=>t+c.charCodeAt(0),7)));
@@ -2725,7 +2803,7 @@ function renderOpportunities(){
   const diverge=elo?Math.abs(elo.pHome-sim.hw):null;
   return `<tr><td><strong>${esc(x.match.home)} x ${esc(x.match.away)}</strong><br><span class="meta">xG proxy ${lh.toFixed(2)}–${la.toFixed(2)} (não é xG real de remates)</span></td><td>10.000 sim. Poisson bivariado: 1 ${pct(sim.hw)} / X ${pct(sim.dr)} / 2 ${pct(sim.aw)} · ambas ${pct(sim.btts)} · +2,5 ${pct(sim.over25)}</td><td>${elo?`Elo forma ${elo.eloH} vs ${elo.eloA} · P(casa) ${pct(elo.pHome)}${diverge>.18?" · ⚠ modelos divergem — confiança reduzida":" · modelos concordam"}`:"Elo: sem dados"}</td></tr>`}).join("");
  el.innerHTML=(good.length?`<table><thead><tr><th>Oportunidade</th><th>Prob. (incerteza)</th><th>Odd real / justa</th><th>EV</th><th>Categoria</th></tr></thead><tbody>${
-  good.map(({s,a})=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)} · contexto ${s.contextScore??"—"}/100 · ${esc(s.oddSource||(s.real?"odd real":"estimada"))} · fonte/data: recolha ${new Date().toLocaleString("pt-PT")}</span><br><span class="meta">Auditoria ${a.passed}/${a.checks.length}: ${a.checks.map(c=>(c[1]?"✓ ":"✗ ")+c[0]).join(" · ")}</span></td><td>${pct(s.prob)} calibrada<br><span class="meta">modelo pré-encolhimento ${pct(a.probPure)} · incerteza ${pct(a.lo)}–${pct(a.hi)}</span></td><td>${odd(shownOdd(s))} / ${odd(a.fairOdd)}<br><span class="meta">implícita ${pct(a.implied)}${s.marketProb?` · ${esc(s.marketProbSource||"mercado ajustado")} ${pct(s.marketProb)}`:""}</span></td><td>${a.ev>=0?"+":""}${(a.ev*100).toFixed(1)}%<br><span class="meta">EV modelo ${a.evPure===null?"—":(a.evPure>=0?"+":"")+(a.evPure*100).toFixed(1)+"%"}</span></td><td><strong>${a.cat}</strong></td></tr>`).join("")}</tbody></table>`
+  good.map(({s,a})=>`<tr><td><strong>${esc(s.label)}</strong><br><span class="meta">${esc(s.match)} · ${esc(s.league)} · contexto ${s.contextScore??"—"}/100 · ${esc(s.oddSource||(s.real?"odd real":"estimada"))} · fonte/data: recolha ${new Date().toLocaleString("pt-PT")}</span><br><span class="meta">Auditoria ${a.passed}/${a.checks.length}: ${a.checks.map(c=>(c[1]?"✓ ":"✗ ")+c[0]).join(" · ")}</span></td><td>${pct(s.prob)} calibrada<br><span class="meta">modelo pré-encolhimento ${pct(a.probPure)} · incerteza ${pct(a.lo)}–${pct(a.hi)}</span></td><td>${odd(shownOdd(s))} / ${odd(a.fairOdd)}<br><span class="meta">implícita ${pct(a.implied)}${s.marketProb?` · ${esc(s.marketProbSource||"mercado ajustado")} ${pct(s.marketProb)}`:""}</span></td><td>${a.ev>=0?"+":""}${(a.ev*100).toFixed(1)}%<br><span class="meta">EV ajustado (limite inferior) ${a.evAdj>=0?"+":""}${(a.evAdj*100).toFixed(1)}% · retorno esperado/€1 €${(s.prob*shownOdd(s)).toFixed(2)} · justa=1/prob. ${odd(a.fairOdd)}</span></td><td><strong>${a.cat}</strong><br><span class="meta">mercado ${a.marketClass}</span></td></tr>`).join("")}</tbody></table>`
   :`<p><strong>Zero oportunidades com valor fundamentado</strong> nesta análise (${all.length} seleções geradas com fundamento, antes da auditoria de valor). Não recomendo apostar — é preferível zero a palpites sem qualidade.</p>`)
   +`<h3 style="margin-top:20px">Simulações e confronto de modelos (top jogos)</h3><table><tbody>${sims||"<tr><td>Sem jogos de futebol analisados.</td></tr>"}</tbody></table>
   <p class="note">Validação Fase 4 (walk-forward, 731 jogos, 7 ligas): 1X2 e Over 2,5 batem a base; Ambas marcam não bateu a base de forma conclusiva — sem recomendações nesse mercado; favoritos &gt;65% calibrados (Platt). Rentabilidade não comprovada.</p>`
@@ -2775,7 +2853,7 @@ function intelligenceHtml(h,done){
 const F92_VERSION="Fase9.2-validacao-prospetiva";
 function f92LoadMultiples(){try{const h=JSON.parse(localStorage.getItem("jgMultiples92")||"[]");return Array.isArray(h)?h.filter(x=>x&&typeof x==="object"):[]}catch(e){return[]}}
 function f92SaveMultiples(h){try{localStorage.setItem("jgMultiples92",JSON.stringify(h.slice(-2000)))}catch(e){}}
-function f92MultipleHash(x){const o={};["id","key","recordedAtUTC","category","legs","totalOdd","jointProb","adjProb","evJoint","corr","modelVersion","foundation"].forEach(k=>o[k]=x[k]===undefined?null:x[k]);return fnv1a64(JSON.stringify(o))}
+function f92MultipleHash(x){const o={};["id","key","recordedAtUTC","category","legs","totalOdd","jointProb","adjProb","evJoint","corr","modelVersion","foundation"].forEach(k=>o[k]=x[k]===undefined?null:x[k]);if(x.audit92)o.audit92=x.audit92;return fnv1a64(JSON.stringify(o))} // audit92 só em registos novos; hash dos antigos inalterado
 function f92RecordMultiples(results){
  try{
   const now=Date.now(),h=f92LoadMultiples(),seen=new Set(h.map(x=>x.key));let added=0;
@@ -2801,6 +2879,7 @@ function f92RecordMultiples(results){
      allBetclicReal:legs.every(l=>l.betclicReal),
      modelVersion:MODEL_VERSION+" + "+F9_VERSION+" + "+F92_VERSION,
      foundation:legs.map(l=>l.label+": "+l.rationale).join(" · "),
+     audit92:(()=>{const au=comboAudit(r);return{state:au.state,recommended:au.recommended,evAdj:au.evAdj,fairOddAdj:au.fairOddAdj,expectedReturnAdj:au.expectedReturnAdj,probBefore:au.prob,probAfter:au.adj,penUnc:au.adjInfo.penUnc,penConc:au.adjInfo.penConc,penData:au.adjInfo.penData,marketClasses:au.classes,sameGamePairs:au.corr.sameGamePairs,allBetclicReal:au.allBetclic}})(),
      result:null,legResults:null,returnUnits:null,clv:null,
      events:[{type:"recorded",atUTC:new Date(now).toISOString()}]};
    rec.hash=f92MultipleHash(rec);h.push(rec);added++;
@@ -2920,13 +2999,13 @@ function f92CalibRows(rows){ // rows {p,y}
   const avg=v.reduce((t,r)=>t+r.p,0)/v.length,obs=v.reduce((t,r)=>t+r.y,0)/v.length;
   const brier=v.reduce((t,r)=>t+Math.pow(r.p-r.y,2),0)/v.length;
   const ll=-v.reduce((t,r)=>{const q=Math.min(.999,Math.max(.001,r.p));return t+(r.y?Math.log(q):Math.log(1-q))},0)/v.length;
-  return{label:Math.round(a*100)+"–"+Math.round(b*100)+"%",n:v.length,avg,obs,hit:obs,brier,ll,small:v.length<30}});
+  return{label:Math.round(a*100)+"–"+Math.round(b*100)+"%",n:v.length,avg,obs,hit:obs,brier,ll,small:v.length<30,excess:v.length>=30&&avg-obs>.05,under:v.length>=30&&obs-avg>.05}});
 }
 function f92CalibTable(title,rows){
  const m=f9Metrics(rows);
- const trs=f92CalibRows(rows).map(b=>b.n?`<tr><td>${b.label}</td><td>${b.n}${b.small?" ⚠":""}</td><td>${pct(b.avg)}</td><td>${pct(b.obs)}</td><td>${pct(b.hit)}</td><td>${b.brier.toFixed(3)}</td><td>${b.ll.toFixed(3)}</td></tr>`
-  :`<tr><td>${b.label}</td><td>0</td><td colspan="5">sem dados</td></tr>`).join("");
- return `<p class="note"><strong>${title}</strong> — n=${rows.length}${rows.length<100?" ⚠ amostra insuficiente para conclusão forte":""}${m?` · Brier ${m.brier.toFixed(3)} (IC95% ${m.ci[0].toFixed(3)}–${m.ci[1].toFixed(3)}) · Log Loss ${m.ll.toFixed(3)}`:""}</p>
+ const trs=f92CalibRows(rows).map(b=>b.n?`<tr><td>${b.label}${b.excess?" ⚠ excesso de confiança":b.under?" ⚠ subconfiança":""}</td><td>${b.n}${b.small?" ⚠ ausência de evidência (n<30)":""}</td><td>${pct(b.avg)}</td><td>${pct(b.obs)}</td><td>${pct(b.hit)}</td><td>${b.brier.toFixed(3)}</td><td>${b.ll.toFixed(3)}</td></tr>`
+  :`<tr><td>${b.label}</td><td>0</td><td colspan="5">sem dados (nenhuma previsão liquidada neste intervalo — falta de dados, não ausência de evidência)</td></tr>`).join("");
+ return `<p class="note"><strong>${title}</strong> — n=${rows.length}${rows.length<100?" ⚠ amostra insuficiente para conclusão forte":""}${m?` · Brier ${m.brier.toFixed(3)} (IC95% ${m.ci[0].toFixed(3)}–${m.ci[1].toFixed(3)}) · Log Loss ${m.ll.toFixed(3)}`:""} · só previsões liquidadas; probabilidades nunca alteradas automaticamente com amostras pequenas.</p>
  <table><thead><tr><th>Intervalo</th><th>n</th><th>Prev. média</th><th>Observada</th><th>Acerto</th><th>Brier</th><th>LogLoss</th></tr></thead><tbody>${trs}</tbody></table>`;
 }
 function f92DiffCI(rows,fa,fb){ // diferença pareada de Brier a-b
@@ -2996,7 +3075,7 @@ function f92PanelHtml(h,done){
    [...mults].reverse().slice(0,30).map(x=>`<tr><td>${esc(String(x.recordedAtUTC).slice(0,16).replace("T"," "))}</td><td>${esc(x.category)}</td>
    <td>${x.legs.map((l,i)=>`${esc(l.label)} (${esc(l.match)}) ${odd(l.odd)}${x.legResults?" "+legMark(x.legResults[i]):""}`).join("<br>")}</td>
    <td>${odd(x.totalOdd)}${x.allBetclicReal?"":"<br><span class=\"meta\">⚠ perna(s) sem odd Betclic real</span>"}</td>
-   <td>${pct(x.jointProb)}${x.adjProb!==null&&x.adjProb!==undefined?`<br><span class="meta">ajustada ${pct(x.adjProb)}</span>`:""}<br><span class="meta">EV conjunto ${x.evJoint>=0?"+":""}${(x.evJoint*100).toFixed(1)}%</span></td>
+   <td>${pct(x.jointProb)}${x.adjProb!==null&&x.adjProb!==undefined?`<br><span class="meta">ajustada ${pct(x.adjProb)} · justa ajustada ${odd(x.adjProb>0?1/x.adjProb:null)}</span>`:""}<br><span class="meta">EV conjunto (não ajustado) ${x.evJoint>=0?"+":""}${(x.evJoint*100).toFixed(1)}%${x.audit92?` · EV ajustado ${x.audit92.evAdj===null?"não verificável":(x.audit92.evAdj>=0?"+":"")+(x.audit92.evAdj*100).toFixed(1)+"%"} · ${esc(x.audit92.state)}${x.audit92.recommended?"":" · não recomendada"}`:" · registo anterior à auditoria 9.2 (sem EV ajustado guardado)"}</span></td>
    <td>${x.result===1?"ganhou":x.result===0?"perdeu":x.result===-1?"anulada":"pendente"}</td>
    <td>${x.returnUnits===null||x.returnUnits===undefined?"—":(x.returnUnits>=0?"+":"")+x.returnUnits.toFixed(2)+(x.allBetclicReal?"":" (simulado)")}</td>
    <td>${Number.isFinite(x.clv)?(x.clv>=0?"+":"")+(x.clv*100).toFixed(1)+"%":"sem dados"}</td></tr>`).join("")}</tbody></table>`
