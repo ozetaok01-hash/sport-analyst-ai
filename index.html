@@ -262,7 +262,7 @@ const popularLeagues=["Liga Portugal","Premier League","La Liga","Serie A","Bund
 const catalogLeagues=[...popularLeagues,...Object.values(leagueNames).filter(x=>!popularLeagues.includes(x))];
 function leagueRank(l){const i=popularLeagues.indexOf(l);return i<0?popularLeagues.length:i}
 function sortLeagues(a,b){return leagueRank(a)-leagueRank(b)||a.localeCompare(b,"pt")}
-let lastLoadAt=0;
+let lastLoadAt=0,loadInFlight=null;
 let allMatches=[],selectedLeagues=new Set(),selectedGames=new Set(),analysed=[],analysedDay="",seed=Date.now()%100000;
 let leaguesTouched=false,lastDiag=null; // Fase 9.1: funil recolha→análise→pool→múltiplas
 let teamHistoryCache=new Map(),moneywayCache=new Map(),fitCache=new Map();
@@ -1609,7 +1609,15 @@ async function applyBetclicOdds(){
  renderCoverage();
 }
 
-async function loadData(){try{
+// Uma só recolha de cada vez: tocar em GERAR durante o arranque
+// esperava por esta recolha em vez de lançar outra concorrente a
+// mutar allMatches a meio da análise.
+async function loadData(){
+ if(loadInFlight)return loadInFlight;
+ loadInFlight=loadDataInner();
+ try{await loadInFlight}finally{loadInFlight=null}
+}
+async function loadDataInner(){try{
  teamHistoryCache.clear();moneywayCache.clear();fitCache.clear();
  $("status").textContent="A carregar jogos, odds e Moneyway...";
  await loadMoneyway();
@@ -3801,13 +3809,31 @@ function v2Pool(analysedList,now){
  // Diversidade por jogo: melhores por qualidade + faixas de odd distintas,
  // para haver combinações em todas as bandas sem encher com redundância.
  const byMatch={};eligible.forEach(s=>{(byMatch[s.matchId]||=[]).push(s)});
- const pool=Object.values(byMatch).flatMap(list=>{
+ const perMatch=Object.values(byMatch).flatMap(list=>{
   const sorted=[...list].sort((a,b)=>v2LegScore(b)-v2LegScore(a));
   const keep=new Set(sorted.slice(0,4));
   [1.15,1.4,1.8,2.4].forEach(lo=>{const c=sorted.find(s=>shownOdd(s)>=lo&&shownOdd(s)<lo+.45);if(c)keep.add(c)});
   const draw=sorted.find(s=>s.isDraw);if(draw)keep.add(draw);
   return [...keep];
- }).sort((a,b)=>v2LegScore(b)-v2LegScore(a)).slice(0,84);
+ });
+ // Pool estratificado por faixa de odd (correção 2026-12-22): cortar só
+ // pelo score enchia o pool de odds <1,15 (63/84 no ecrã do João), que
+ // B/C nem aceitam — construtor ficava sem pernas para atingir as
+ // bandas e gerava zero. Quotas por faixa + máx. 3 por jogo mantêm
+ // qualidade dentro de cada faixa e jogos diferentes para A/B/C.
+ const V2_BUCKETS=[[0,1.15,10],[1.15,1.35,24],[1.35,1.65,24],[1.65,2.1,20],[2.1,3,12],[3,Infinity,8]];
+ const pool=[],inPool=new Set(),perMatchCount={};
+ const tryAdd=s=>{if(inPool.has(s)||(perMatchCount[s.matchId]||0)>=3)return false;
+  inPool.add(s);perMatchCount[s.matchId]=(perMatchCount[s.matchId]||0)+1;pool.push(s);return true};
+ V2_BUCKETS.forEach(([lo,hi,quota])=>{
+  perMatch.filter(s=>shownOdd(s)>=lo&&shownOdd(s)<hi)
+   .sort((a,b)=>v2LegScore(b)-v2LegScore(a)).slice(0,quota*2)
+   .forEach(s=>{if(pool.filter(x=>shownOdd(x)>=lo&&shownOdd(x)<hi).length<quota)tryAdd(s)});
+ });
+ // Preencher vagas de faixas curtas com as melhores restantes >=1,15.
+ perMatch.filter(s=>shownOdd(s)>=1.15).sort((a,b)=>v2LegScore(b)-v2LegScore(a))
+  .forEach(s=>{if(pool.length<98)tryAdd(s)});
+ pool.sort((a,b)=>v2LegScore(b)-v2LegScore(a));
  pool.forEach(s=>{s._v2pair=pairKey(s);s._v2teams=String(s.match).split(" x ");s._v2score=v2LegScore(s);
   s._v2teamKeys=s._v2teams.map(t=>[...canonicalTeamTokens(t)].sort().join(" "));
   s._v2fixture=[...s._v2teamKeys].sort().join("|")});
@@ -3837,8 +3863,9 @@ function v2Objective(band,legs,total,prob,adj){
  return obj;
 }
 function v2Candidates(pool,band,now){
- const cand=[...pool].sort((a,b)=>v2LegScore(b)-v2LegScore(a));
- let states=[{legs:[],idx:-1,total:1,prob:1}];
+ const cand=pool.filter(s=>band.lowOddMax>0||shownOdd(s)>=LOW_ODD)
+  .sort((a,b)=>v2LegScore(b)-v2LegScore(a));
+ let states=[{legs:[],idx:-1,total:1,prob:1,scoreSum:0}];
  const found=new Map();
  for(let depth=1;depth<=band.maxLegs;depth++){
   const next=[];
@@ -3848,14 +3875,14 @@ function v2Candidates(pool,band,now){
     if(!v2Compatible(st.legs,s,band))continue;
     const total=st.total*shownOdd(s),prob=st.prob*s.prob;
     if(total>band.max||prob<band.rawFloor)continue;
-    const legs=[...st.legs,s];
-    next.push({legs,idx:j,total,prob,
-     h:prob*1.6+(legs.reduce((x,y)=>x+v2LegScore(y),0)/legs.length)*.05
+    const legs=[...st.legs,s],scoreSum=st.scoreSum+v2LegScore(s);
+    next.push({legs,idx:j,total,prob,scoreSum,
+     h:prob*1.6+(scoreSum/legs.length)*.05
       +Math.min(1,Math.log(total)/Math.log(band.min))*.25-legs.length*.015});
     if(legs.length>=2&&v2BandOk(band,total)){
      const adj=comboAdjustment(legs,prob).adj;
      if(adj>=band.adjFloor){
-      const signature=legs.map(x=>x.matchId+"|"+x.label).sort().join("||");
+      const signature=legs.map(x=>x.matchId+"|"+x.label).join("||");
       const obj=v2Objective(band,legs,total,prob,adj);
       if(!found.has(signature)||obj>found.get(signature).objective)
        found.set(signature,{band,legs,total,prob,adj,objective:obj,signature});
@@ -3864,16 +3891,25 @@ function v2Candidates(pool,band,now){
    }
   }
   if(!next.length)break;
-  // Beam: probabilidade conjunta, qualidade média e progresso para a banda.
+  // Beam estratificado por progresso de odd total: cortar só por h
+  // (dominado pela probabilidade) descartava as combinações que
+  // avançam para a banda antes de lá chegarem. Guardar os melhores
+  // estados em cada faixa de odd total intermédia.
   next.sort((a,b)=>b.h-a.h);
-  states=next.slice(0,1400);
+  const byProgress={};states=[];
+  for(const st of next){
+   const k=Math.floor(Math.log(Math.max(1,st.total))/Math.log(1.22));
+   byProgress[k]=(byProgress[k]||0)+1;
+   if(byProgress[k]<=150)states.push(st);
+   if(states.length>=1050)break;
+  }
  }
  const ranked=[...found.values()].sort((a,b)=>b.objective-a.objective);
  // Diversidade: sem isto os 40 melhores partilham os mesmos jogos e
  // A/B/C disjuntas nunca se montam havendo pool para isso.
  const diverse=[],rest=[];
  for(const c of ranked){
-  const overlap=Math.max(0,...diverse.map(d=>c.legs.filter(s=>d.legs.some(u=>pairKey(u)===pairKey(s))).length));
+  const overlap=Math.max(0,...diverse.map(d=>c.legs.filter(s=>d.legs.some(u=>(u._v2pair||pairKey(u))===(s._v2pair||pairKey(s)))).length));
   (overlap<=1?diverse:rest).push(c);
   if(diverse.length>=40)break;
  }
@@ -3881,13 +3917,15 @@ function v2Candidates(pool,band,now){
 }
 function v2Disjoint(a,b){
  const keys=new Set(a.legs.map(s=>s.matchId+"|"+s.label));
- const games=new Set(a.legs.map(s=>pairKey(s)));
+ const games=new Set(a.legs.map(s=>s._v2pair||pairKey(s)));
  return b.legs.every(s=>!keys.has(s.matchId+"|"+s.label)&&!games.has(s._v2pair||pairKey(s))
   &&!a.legs.some(u=>(s._v2fixture&&u._v2fixture===s._v2fixture)
    ||(s._v2teamKeys&&u._v2teamKeys&&u._v2teamKeys.some(t=>s._v2teamKeys.includes(t)))));
 }
-function v2Build(pool,now){
- const byBand=V2_BANDS.map(band=>({band,candidates:v2Candidates(pool,band,now)}));
+async function v2Build(pool,now){
+ const byBand=[];
+ for(const band of V2_BANDS){byBand.push({band,candidates:v2Candidates(pool,band,now)});
+  await new Promise(r=>setTimeout(r,0))} // ceder ao ecrã entre bandas (iPhone)
  // Escolher A/B/C disjuntas (sem repetir seleção, jogo ou equipa entre
  // múltiplas) maximizando nº de múltiplas justificáveis e objetivo total.
  let best=null;
@@ -3954,13 +3992,15 @@ async function generateV2(){
   $("day").value="next";$("search").value="";leaguesTouched=false;analysed=[];analysedDay="";
   status.textContent="1/3 · Recolha de todos os jogos futuros, ligas e modalidades suportadas…";
   if(!allMatches.length||Date.now()-lastLoadAt>10*60e3)await loadData(); // recolha da sessão <10 min reutilizada; análise é sempre nova
-  if(!allMatches.length)throw new Error("sem jogos carregados das fontes");
+  if(!allMatches.length){status.textContent="1/3 · Fontes sem resposta — a repetir a recolha…";await loadData()}
+  if(!allMatches.length)throw new Error("sem jogos carregados das fontes (verifica a ligação e tenta outra vez)");
   status.textContent="2/3 · Análise estatística e desportiva: forma, casa/fora, lesões, calendário, motivação, notícias e mercados…";
   await analyseSelected({quiet:true,skipFase9:true});
   const now=Date.now();
   const {eligible,pool}=v2Pool(analysed,now);
   status.textContent="3/3 · Construção A/B/C com controlo de correlação e auditoria final…";
-  const results=v2Build(pool,now);
+  await new Promise(r=>setTimeout(r,0));
+  const results=await v2Build(pool,now);
   const built=results.filter(r=>r.result);
   // Registo prospetivo imutável existente (Histórico/calibração/auditoria).
   const recs=built.map(({band,result})=>({target:{name:"MAXIMUM V2 "+band.id},legs:result.legs,
@@ -3978,6 +4018,7 @@ async function generateV2(){
   showTab("generator");
  }catch(e){
   status.textContent="Erro no gerador: "+(e&&e.message?e.message:e)+" — nenhuma recomendação antiga foi apresentada como nova.";
+  $("genResults").innerHTML=`<div class="gen-empty"><strong>Não foi possível gerar.</strong> ${esc(e&&e.message?e.message:e)}. Prime GERAR MÚLTIPLAS outra vez.</div>`;
   showTab("generator");
  }finally{btn.disabled=false;btn.textContent="GERAR MÚLTIPLAS"}
 }
