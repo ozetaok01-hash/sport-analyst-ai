@@ -224,6 +224,7 @@ img,pre{max-width:100%}pre{overflow-x:auto}
 <div id="opportunitiesList"><p>Analisa jogos primeiro (passo 2).</p></div></div></section>
 <section id="tab-history" class="hidden"><div class="card"><h2>Histórico e desempenho</h2>
 <p class="note"><strong>Fase 5.1 — registo prospetivo protegido.</strong> Cada previsão tem ID único, timestamp UTC, versão do modelo, probabilidade, mercado, odd, fonte, estado pré-jogo e hash de integridade; resultados/odd de fecho entram como eventos novos, sem reescrever o original. Backup JSON completo com verificação de hash, importação sem duplicados e registo de versões de backup. Mantém-se local neste aparelho com backups verificáveis; exporta regularmente.  Ao analisar, todas as previsões 1X2 e Mais/Menos de 2,5 golos de jogos ainda não começados são registadas com data/hora exatas, versão do modelo, casa/fonte e odd real ou estimada rotulada — nunca alteradas retroativamente nem apagadas por falharem (só resultado e odd de fecho são acrescentados depois). Categorias: A estatísticas (todas) · B valor (EV&gt;0 só com odd Betclic PT real) · C sem valor. Registo neste aparelho (localStorage), exportável em JSON; não é servidor — se limpares os dados do browser, perde-se. Rentabilidade não se declara com amostras pequenas.</p><button class="secondary" id="exportHistory" type="button">Exportar backup completo (JSON)</button> <button class="secondary" id="importHistoryBtn" type="button">Importar backup</button> <input type="file" id="importHistoryFile" accept="application/json,.json" class="hidden"> <button class="secondary" id="verifyHistory" type="button">Verificar integridade</button><p class="note" id="backupStatus"></p><div id="backupInfo"></div>
+<p class="note"><strong>Fase 9.4 — auditoria estatística avançada.</strong> Brier/Log Loss por mercado, liga e período; EV previsto vs EV observado estimado com IC95%; ROI real só de liquidadas com odd Betclic PT real e stake registada; curvas de calibração; comparação com implícitas sem margem; amostras insuficientes assinaladas; degradação temporal por metades cronológicas; separação rigorosa prospetivo/retrospetivo walk-forward/histórico de treino. Sem rentabilidade declarada sem evidência prospetiva suficiente.</p>
 <p class="note"><strong>Fase 9.3 — validação prospetiva real e aprendizagem controlada.</strong> Registo imutável pré-jogo (probabilidade original/ajustada, odd Betclic PT e origem, EV ajustado, odd justa, versão, estado), liquidação automática só com resultado FT verificável (vitória/derrota/void/pendente, fonte e retorno; correções auditáveis mantêm o registo anterior), métricas separadas simples/múltiplas e painel 9.3 no Histórico. Diagnóstico de aprendizagem nunca altera o Poisson automaticamente: hipótese documentada + teste fora da amostra + comparação com a versão anterior + aprovação explícita.</p>
 <p class="note"><strong>Fase 9.2 — validação prospetiva, CLV e aprendizagem.</strong> Múltiplas geradas com jogos por começar ficam registadas imutáveis (pernas, odd total, probabilidade conjunta, correlação/exposição, fundamentação e versão) e liquidadas por perna; simples e múltiplas separados. Calibração 0–35/35–50/50–65/65–80/80–100% com Brier/Log Loss; comparação independente Poisson vs mercado sem margem vs probabilidade final na mesma amostra; CLV só com odd de fecho Betclic PT verificável do mesmo mercado. Sugestões de aprendizagem nunca alteram o modelo automaticamente. <strong>Auditoria matemática 9.2:</strong> EV ajustado negativo nunca é oportunidade recomendada (visível só como análise sem valor esperado positivo); odd justa = 1/probabilidade ajustada, retorno esperado = probabilidade ajustada × odd, EV = retorno − 1; só 1X2 e Mais/Menos 2,5 são mercados validados, restantes experimentais.</p><div id="historyPanel"><p>Sem dados ainda.</p></div></div></section>
 </main>
@@ -2923,7 +2924,7 @@ function f92RecordMultiples(results){
      modelVersion:MODEL_VERSION+" + "+F9_VERSION+" + "+F92_VERSION,
      foundation:legs.map(l=>l.label+": "+l.rationale).join(" · "),
      audit92:(()=>{const au=comboAudit(r);return{state:au.state,recommended:au.recommended,evAdj:au.evAdj,fairOddAdj:au.fairOddAdj,expectedReturnAdj:au.expectedReturnAdj,probBefore:au.prob,probAfter:au.adj,penUnc:au.adjInfo.penUnc,penConc:au.adjInfo.penConc,penData:au.adjInfo.penData,marketClasses:au.classes,sameGamePairs:au.corr.sameGamePairs,allBetclicReal:au.allBetclic}})(),
-     audit93:{version:F93_VERSION,state:"pendente",probOriginal:r.prob,probAdjusted:r.metrics?r.metrics.adj:null,evAdjusted:legs.every(l=>l.betclicReal)&&r.metrics?r.metrics.adj*r.total-1:null,evCentral:legs.every(l=>l.betclicReal)?r.prob*r.total-1:null,fairOdd:r.metrics&&r.metrics.adj>0?1/r.metrics.adj:null,fairOddCentral:r.prob>0?1/r.prob:null,oddOrigin:legs.every(l=>l.betclicReal)?"Betclic PT · real (todas as pernas)":"mista/estimada — EV não totalmente verificável",recordedAtUTC:new Date(now).toISOString()},
+     audit93:{version:F93_VERSION,state:"pendente",probOriginal:r.prob,probAdjusted:r.metrics?r.metrics.adj:null,evAdjusted:legs.every(l=>l.betclicReal)&&r.metrics?r.metrics.adj*r.total-1:null,evCentral:legs.every(l=>l.betclicReal)?r.prob*r.total-1:null,fairOdd:r.metrics&&r.metrics.adj>0?1/r.metrics.adj:null,fairOddCentral:r.prob>0?1/r.prob:null,oddOrigin:legs.every(l=>l.betclicReal)?"Betclic PT · real (todas as pernas)":"mista/estimada — EV não totalmente verificável",stakeUnit:1,recordedAtUTC:new Date(now).toISOString()},
      result:null,legResults:null,returnUnits:null,clv:null,
      events:[{type:"recorded",atUTC:new Date(now).toISOString()}]};
    rec.hash=f92MultipleHash(rec);h.push(rec);added++;
@@ -3207,7 +3208,7 @@ function f93Instr(sel,o){const bc=isBetclicReal(sel),lo=f93ProbLo(sel.prob,sel.c
   probOriginalNote:"pré-encolhimento (base de mercado/TipsAudit ajustada por contexto — não independente)",
   probAdjusted:sel.prob,probAdjustedLo:lo,
   oddBetclicPT:bc?o:null,oddOrigin:sel.oddSource||(sel.real?"real (não Betclic PT)":"estimada — sem EV verificável"),
-  evAdjusted:bc?f931EvAudit(sel.prob,lo,o).evAdjusted:null,ev:bc?f931EvAudit(sel.prob,lo,o).evCentral:null,
+  evAdjusted:bc?f931EvAudit(sel.prob,lo,o).evAdjusted:null,ev:bc?f931EvAudit(sel.prob,lo,o).evCentral:null,stakeUnit:1,
   fairOdd:f931EvAudit(sel.prob,lo,o).fairOddCentral,fairOddAdjusted:f931EvAudit(sel.prob,lo,o).fairOddAdjusted,modelVersion:MODEL_VERSION};}
 // Liquidação de simples: só FT verificável nas fontes carregadas, mesma
 // janela de datas; mercados via f92LegResult (inclui void DNB/handicap
@@ -3317,11 +3318,211 @@ function f93PanelHtml(h,done){
  Divergências persistentes modelo−mercado (n≥30, |média|&gt;5pp): ${persistent.length?persistent.map(g=>esc(g.k)+" "+(g.mean>=0?"+":"")+(g.mean*100).toFixed(1)+"pp (n="+g.n+")").join(" · "):"nenhuma detetada com amostra suficiente"}.<br>
  Qualquer alteração futura ao Poisson exige hipótese documentada + teste fora da amostra + comparação com a versão anterior + aprovação explícita. Histórico simples/múltiplas separado acima e na Fase 9.2.</p>
  </details>`;}
+// ===== Fase 9.4: auditoria estatística avançada =====
+// Camada aditiva de observação sobre 9/9.1/9.2/9.3/9.3.1: não altera o
+// motor Poisson, probabilidades, filtros nem previsões históricas.
+// Separação rigorosa de estratos, nunca misturados nas mesmas métricas:
+//  (A) PROSPETIVO — registado antes do apito neste aparelho (simples,
+//      múltiplas e observações Fase 9), imutável, liquidado depois.
+//  (B) RETROSPETIVO — walk-forward offline recomputado do histórico ESPN
+//      em cache; não é prospetivo nem prova de valor futuro.
+//  (C) HISTÓRICO DE TREINO — resultados passados que alimentam o Poisson;
+//      não é validação de coisa nenhuma.
+// EV observado: estimador amostral média(y·odd−1) sobre liquidadas com odd
+// Betclic PT real registada, com IC95% — é uma estimativa do retorno
+// esperado a partir da amostra, NÃO o EV verdadeiro nem uma renomeação do
+// ROI (a stake plana faz a aritmética coincidir; a inferência é o IC).
+// ROI real: só liquidadas decididas, odd Betclic PT real e stake registada
+// (stakeUnit em registos novos; convenção plana €1 documentada nos antigos).
+const F94_VERSION="Fase9.4-auditoria-estatistica-avancada";
+// F94PURE-BEGIN
+function f94ValidRow(r){return r&&(r.y===0||r.y===1)&&Number.isFinite(r.p)&&r.p>=0&&r.p<=1}
+function f94MeanCI(vals){const v=(vals||[]).filter(Number.isFinite);if(!v.length)return null;
+ const mu=v.reduce((t,x)=>t+x,0)/v.length;
+ if(v.length<2)return{mu,lo:null,hi:null,n:v.length};
+ const sd=Math.sqrt(v.reduce((t,x)=>t+(x-mu)*(x-mu),0)/(v.length-1)),mg=1.96*sd/Math.sqrt(v.length);
+ return{mu,lo:mu-mg,hi:mu+mg,n:v.length}}
+function f94Score(rows){ // Brier/Log Loss/acerto/viés de um conjunto decidido
+ const v=(rows||[]).filter(f94ValidRow);if(!v.length)return{n:0,brier:null,ll:null,hit:null,avgP:null,obs:null,bias:null,small:true,insufficient:true};
+ const avgP=v.reduce((t,r)=>t+r.p,0)/v.length,obs=v.reduce((t,r)=>t+r.y,0)/v.length;
+ return{n:v.length,
+  brier:v.reduce((t,r)=>t+Math.pow(r.p-r.y,2),0)/v.length,
+  ll:-v.reduce((t,r)=>{const q=Math.min(.999,Math.max(.001,r.p));return t+(r.y?Math.log(q):Math.log(1-q))},0)/v.length,
+  hit:obs,avgP,obs,bias:avgP-obs,small:v.length<30,insufficient:v.length<100}}
+function f94GroupMetrics(rows,keyFn){ // Brier/Log Loss por mercado/liga/período
+ const o={};(rows||[]).filter(f94ValidRow).forEach(r=>{const k=String(keyFn(r)||"—");(o[k]=o[k]||[]).push(r)});
+ return Object.entries(o).map(([k,v])=>Object.assign({k},f94Score(v))).sort((a,b)=>b.n-a.n||a.k.localeCompare(b.k))}
+function f94EvComparison(rows){ // EV previsto (registado) vs EV observado estimado
+ // Só linhas decididas com odd real registada e EV previsto registado.
+ // evObservedEst = média(y·odd−1) com IC95%; diff pareada evPred−realizado.
+ const v=(rows||[]).filter(r=>f94ValidRow(r)&&r.odd>1&&Number.isFinite(r.evPred));
+ if(!v.length)return{n:0,evPred:null,evObservedEst:null,diff:null};
+ const realized=v.map(r=>r.y*r.odd-1);
+ return{n:v.length,
+  evPred:f94MeanCI(v.map(r=>r.evPred)),
+  evObservedEst:f94MeanCI(realized),
+  diff:f94MeanCI(v.map((r,i)=>r.evPred-realized[i]))}}
+function f94Roi(rows){ // ROI real: só liquidadas decididas c/ odd real e stake registada
+ const v=(rows||[]).filter(r=>f94ValidRow(r)&&r.odd>1&&Number.isFinite(r.stake)&&r.stake>0);
+ if(!v.length)return{n:0,roi:null,profit:null,stakeTotal:null,roiCI:null};
+ const profit=v.reduce((t,r)=>t+r.stake*(r.y*r.odd-1),0);
+ const stakeTotal=v.reduce((t,r)=>t+r.stake,0);
+ // IC do ROI via retornos por unidade ponderados pela stake (aprox. delta)
+ const unit=v.map(r=>r.y*r.odd-1),w=v.map(r=>r.stake);
+ const mu=profit/stakeTotal;
+ let ci=null;
+ if(v.length>=2){const varW=v.reduce((t,r,i)=>t+w[i]*w[i]*Math.pow(unit[i]-mu,2),0)/(stakeTotal*stakeTotal);
+  const mg=1.96*Math.sqrt(varW);ci={mu,lo:mu-mg,hi:mu+mg,n:v.length}}
+ return{n:v.length,roi:mu,profit,stakeTotal,roiCI:ci}}
+function f94CalibCurve(rows){ // pontos da curva: prevista média vs observada
+ return [[0,.35],[.35,.5],[.5,.65],[.65,.8],[.8,1]].map(([a,b])=>{
+  const v=(rows||[]).filter(r=>f94ValidRow(r)&&r.p>=a&&(b===1?r.p<=1:r.p<b));
+  if(!v.length)return{label:Math.round(a*100)+"–"+Math.round(b*100)+"%",n:0,avg:null,obs:null};
+  return{label:Math.round(a*100)+"–"+Math.round(b*100)+"%",n:v.length,
+   avg:v.reduce((t,r)=>t+r.p,0)/v.length,obs:v.reduce((t,r)=>t+r.y,0)/v.length}})}
+function f94MarketComparison(rows){ // modelo vs sem-margem, mesma amostra
+ const v=(rows||[]).filter(r=>f94ValidRow(r)&&Number.isFinite(r.noMargin)&&r.noMargin>0&&r.noMargin<1);
+ if(!v.length)return{n:0,model:null,market:null,diffBrier:null,diffLL:null,implied:null};
+ const llOf=(r,p)=>{const q=Math.min(.999,Math.max(.001,p));return -(r.y?Math.log(q):Math.log(1-q))};
+ return{n:v.length,
+  model:f94Score(v),
+  market:f94Score(v.map(r=>({p:r.noMargin,y:r.y}))),
+  implied:f94Score(v.filter(r=>r.odd>1).map(r=>({p:1/r.odd,y:r.y}))),
+  diffBrier:f94MeanCI(v.map(r=>Math.pow(r.p-r.y,2)-Math.pow(r.noMargin-r.y,2))),
+  diffLL:f94MeanCI(v.map(r=>llOf(r,r.p)-llOf(r,r.noMargin)))}}
+function f94Degradation(rows){ // cronológico: 1.ª metade vs 2.ª metade
+ const v=(rows||[]).filter(r=>f94ValidRow(r)&&r.at).slice().sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+ if(v.length<60)return{n:v.length,first:null,second:null,diffBrier:null,flag:"amostra insuficiente para testar degradação (precisa de ≥60 liquidadas, ≥30 por metade)"};
+ const mid=Math.floor(v.length/2),a=v.slice(0,mid),b=v.slice(mid);
+ const diff=f94MeanCI(b.map(r=>Math.pow(r.p-r.y,2)).concat(a.map(r=>-Math.pow(r.p-r.y,2))));
+ // diff acima mistura amostras; diferença de médias com IC por variâncias separadas:
+ const ma=a.reduce((t,r)=>t+Math.pow(r.p-r.y,2),0)/a.length,mb=b.reduce((t,r)=>t+Math.pow(r.p-r.y,2),0)/b.length;
+ const va=a.reduce((t,r)=>t+Math.pow(Math.pow(r.p-r.y,2)-ma,2),0)/(a.length-1);
+ const vb=b.reduce((t,r)=>t+Math.pow(Math.pow(r.p-r.y,2)-mb,2),0)/(b.length-1);
+ const mg=1.96*Math.sqrt(va/a.length+vb/b.length);
+ const d={mu:mb-ma,lo:mb-ma-mg,hi:mb-ma+mg,n:v.length};
+ return{n:v.length,first:f94Score(a),second:f94Score(b),diffBrier:d,
+  flag:d.lo>0?"⚠ degradação: Brier da 2.ª metade pior, IC95% acima de zero — investigar (não prova sobreajuste por si só)"
+       :d.hi<0?"melhoria na 2.ª metade (IC95% abaixo de zero)"
+       :"sem degradação detetável (IC95% da diferença inclui zero)"}}
+function f94Insufficient(groups){return (groups||[]).filter(g=>g.n<30)}
+// F94PURE-END
+function f94FmtCI(c,f){return!c?"sem dados":f(c.mu)+(c.lo===null?" (n="+c.n+", sem IC)":" (IC95% "+f(c.lo)+" a "+f(c.hi)+", n="+c.n+")")}
+function f94GroupTable(title,groups){
+ if(!groups.length)return `<p class="note"><strong>${title}:</strong> sem liquidadas — sem dados.</p>`;
+ const trs=groups.slice(0,15).map(g=>`<tr><td>${esc(g.k)}</td><td>${g.n}${g.small?" ⚠ insuficiente (n&lt;30)":g.insufficient?" (n&lt;100, cautela)":""}</td><td>${g.brier.toFixed(3)}</td><td>${g.ll.toFixed(3)}</td><td>${pct(g.hit)}</td><td>${pct(g.avgP)} vs ${pct(g.obs)}</td><td>${g.bias>=0?"+":""}${(g.bias*100).toFixed(1)}pp</td></tr>`).join("");
+ return `<p class="note"><strong>${title}</strong> (só liquidadas decididas; void fora):</p><table><thead><tr><th>Grupo</th><th>n</th><th>Brier</th><th>LogLoss</th><th>Acerto</th><th>Prev. vs obs.</th><th>Viés</th></tr></thead><tbody>${trs}</tbody></table>`}
+function f94CurveSvg(series){ // series: [{name,color,points:[{avg,obs,n}]}]
+ const W=320,H=220,P=34,x=v=>P+v*(W-2*P),y=v=>H-P-v*(H-2*P);
+ const paths=series.map(s=>{const pts=s.points.filter(p=>p.n>0);
+   if(!pts.length)return"";
+   const line=pts.map(p=>x(p.avg).toFixed(1)+","+y(p.obs).toFixed(1)).join(" ");
+   const dots=pts.map(p=>`<circle cx="${x(p.avg).toFixed(1)}" cy="${y(p.obs).toFixed(1)}" r="${Math.min(7,2+Math.sqrt(p.n))}" fill="${s.color}"><title>${esc(s.name)} ${esc(p.label)} n=${p.n} prev. ${pct(p.avg)} obs. ${pct(p.obs)}</title></circle>`).join("");
+   return `<polyline points="${line}" fill="none" stroke="${s.color}" stroke-width="2"/>${dots}`}).join("");
+ if(!paths)return `<p class="note">Curva de calibração: sem liquidadas — sem dados para desenhar.</p>`;
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Curva de calibração: probabilidade prevista vs frequência observada">
+ <line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${P}" stroke="#888" stroke-dasharray="4 4"/>
+ <line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="#555"/><line x1="${P}" y1="${H-P}" x2="${P}" y2="${P}" stroke="#555"/>
+ <text x="${P}" y="${H-10}" fill="currentColor" font-size="10">prevista →</text>
+ <text x="2" y="${P}" fill="currentColor" font-size="10">obs.</text>${paths}</svg>
+ <p class="note">Diagonal = calibração perfeita. ${series.map(s=>`<span style="color:${s.color}">●</span> ${esc(s.name)}`).join(" · ")} · tamanho do ponto ∝ √n. Pontos com n&lt;30 são ruído, não conclusão.</p>`}
+function f94PanelHtml(h,done){
+ const bc=x=>f931IsBetclicRecord(x);
+ const stakeOf=x=>x.instr93&&Number.isFinite(x.instr93.stakeUnit)&&x.instr93.stakeUnit>0?x.instr93.stakeUnit:1;
+ // (A) PROSPETIVO — simples
+ const sRows=done.map(x=>({p:x.prob,y:x.result,market:x.market||"—",league:x.league||"—",
+   period:String(x.kickoff||"").slice(0,7)||"—",at:x.kickoff||x.recordedAt||"",
+   odd:bc(x)?x.odd:null,stake:bc(x)?stakeOf(x):null,
+   evPred:bc(x)&&Number.isFinite(x.ev)?x.ev:null,
+   evPredAdj:bc(x)&&x.instr93&&Number.isFinite(x.instr93.evAdjusted)?x.instr93.evAdjusted:null,
+   noMargin:x.noMarginProb>0&&x.noMarginProb<1?x.noMarginProb:null}));
+ // (A) PROSPETIVO — múltiplas
+ const mults=f92LoadMultiples(),mDone=mults.filter(x=>x.result===0||x.result===1);
+ const mRows=mDone.map(x=>({p:x.adjProb!==null&&x.adjProb!==undefined?x.adjProb:x.jointProb,y:x.result,
+   market:x.category||"normal",league:(x.legs&&x.legs[0]&&x.legs[0].league)||"—",
+   period:String(x.recordedAtUTC||"").slice(0,7)||"—",at:x.recordedAtUTC||"",
+   odd:x.allBetclicReal?x.totalOdd:null,
+   stake:x.allBetclicReal?(x.audit93&&Number.isFinite(x.audit93.stakeUnit)&&x.audit93.stakeUnit>0?x.audit93.stakeUnit:1):null,
+   evPred:x.allBetclicReal&&x.audit93&&Number.isFinite(x.audit93.evCentral)?x.audit93.evCentral:null,
+   noMargin:null}));
+ // (A) PROSPETIVO — observações Fase 9 independente (não independentes entre si)
+ const f9=f9Settle().filter(x=>x.result),f9Rows=[];
+ f9.forEach(x=>{const y1=x.result.sh>x.result.sa?1:0,yX=x.result.sh===x.result.sa?1:0,y2=x.result.sh<x.result.sa?1:0,yO=x.result.sh+x.result.sa>2?1:0;
+   const odds=x.odds||{},push=(market,p,y,odd,pMkt)=>{if(Number.isFinite(p))f9Rows.push({p,y,market,league:x.comp||"—",
+     period:String(x.kickoff||"").slice(0,7)||"—",at:x.kickoff||"",
+     odd:odd>1&&x.betclicReal?odd:null,stake:odd>1&&x.betclicReal?1:null,
+     evPred:odd>1&&x.betclicReal?p*odd-1:null,
+     noMargin:Number.isFinite(pMkt)&&pMkt>0&&pMkt<1?pMkt:null})};
+   push("1X2",x.probs.p1,y1,odds.home,x.marketNoMargin?x.marketNoMargin[0]:null);
+   push("1X2",x.probs.pX,yX,odds.draw,x.marketNoMargin?x.marketNoMargin[1]:null);
+   push("1X2",x.probs.p2,y2,odds.away,x.marketNoMargin?x.marketNoMargin[2]:null);
+   push("Mais/Menos 2,5",x.probs.over25,yO,odds.over25,null);
+   push("Mais/Menos 2,5",x.probs.under25,1-yO,odds.under25,null);});
+ // (B) RETROSPETIVO walk-forward (cache ESPN; nunca misturado com A)
+ let wfGames=0,wfRows=[];
+ try{Object.keys(f9HistCache||{}).forEach(code=>{const r=f9WalkForward(code);wfGames+=r.used;
+   ["p1","pX","p2","over25","btts"].forEach(k=>(r.rows[k]||[]).forEach(row=>wfRows.push(row)));})}catch(e){}
+ const wfScore=f94Score(wfRows);
+ // EV previsto vs observado + ROI
+ const evS=f94EvComparison(sRows),evM=f94EvComparison(mRows),evF9=f94EvComparison(f9Rows);
+ const roiS=f94Roi(sRows),roiM=f94Roi(mRows);
+ const pc=v=>(v>=0?"+":"")+(v*100).toFixed(1)+"%";
+ const evLine=(name,e,r)=>`<strong>${name}:</strong> ${e.n?`EV previsto registado ${f94FmtCI(e.evPred,pc)} · EV observado estimado ${f94FmtCI(e.evObservedEst,pc)} · diferença pareada previsto−observado ${f94FmtCI(e.diff,pc)}`:"sem liquidadas com odd Betclic PT real e EV registado — sem dados"} · ROI real ${r.n?pc(r.roi)+" (lucro "+(r.profit>=0?"+":"")+r.profit.toFixed(2)+"€ / "+r.stakeTotal.toFixed(0)+"€ apostados decididos, n="+r.n+(r.roiCI?", IC95% "+pc(r.roiCI.lo)+" a "+pc(r.roiCI.hi):"")+")":"sem dados"}.`;
+ // Comparação com mercado
+ const cmpS=f94MarketComparison(sRows),cmpF9=f94MarketComparison(f9Rows);
+ const cmpLine=(name,c)=>`<strong>${name}</strong> (mesma amostra c/ sem-margem real, n=${c.n}${c.n<100?" ⚠ insuficiente":""}): ${c.n?`Brier modelo ${c.model.brier.toFixed(3)} · mercado sem margem ${c.market.brier.toFixed(3)} · implícita c/ margem ${c.implied.n?c.implied.brier.toFixed(3):"sem dados"} · LogLoss modelo ${c.model.ll.toFixed(3)} vs mercado ${c.market.ll.toFixed(3)} · diferença Brier modelo−mercado ${f94FmtCI(c.diffBrier,v=>(v>=0?"+":"")+v.toFixed(3))} · diferença LogLoss ${f94FmtCI(c.diffLL,v=>(v>=0?"+":"")+v.toFixed(3))} (negativo = melhor que o mercado; IC a incluir zero = sem prova de superioridade)`:"sem dados"}.`;
+ // Degradação / sobreajuste
+ const degS=f94Degradation(sRows),degF9=f94Degradation(f9Rows);
+ const degLine=(name,d)=>`<strong>${name}:</strong> n=${d.n} · ${esc(d.flag)}${d.first?` · Brier 1.ª metade ${d.first.brier.toFixed(3)} (n=${d.first.n}) → 2.ª ${d.second.brier.toFixed(3)} (n=${d.second.n})`:""}.`;
+ // Amostras insuficientes
+ const byMarketS=f94GroupMetrics(sRows,r=>r.market),byLeagueS=f94GroupMetrics(sRows,r=>r.league),byPeriodS=f94GroupMetrics(sRows,r=>r.period);
+ const byMarketF9=f94GroupMetrics(f9Rows,r=>r.market),byLeagueF9=f94GroupMetrics(f9Rows,r=>r.league),byPeriodF9=f94GroupMetrics(f9Rows,r=>r.period);
+ const insuff=[...f94Insufficient(byMarketS).map(g=>"mercado "+g.k+" (n="+g.n+")"),
+   ...f94Insufficient(byLeagueS).map(g=>"liga "+g.k+" (n="+g.n+")"),
+   ...f94Insufficient(byMarketF9).map(g=>"Fase 9 mercado "+g.k+" (n="+g.n+")"),
+   ...f94Insufficient(byLeagueF9).map(g=>"Fase 9 competição "+g.k+" (n="+g.n+")")];
+ // Rastreabilidade
+ const badH=h.filter(x=>x.hash&&typeof recordHash==="function"&&x.hash!==recordHash(x)).length;
+ const badM=mults.filter(x=>x.hash&&x.hash!==f92MultipleHash(x)).length;
+ const badF9=f9LoadRecords().filter(x=>x.hash&&x.hash!==f9RecordHash(x)).length;
+ const corrections=[...h,...mults].reduce((t,x)=>t+(x.events||[]).filter(e=>e.type==="settlementCorrection").length,0);
+ const versions=[...new Set(h.map(x=>x.modelVersion).filter(Boolean))];
+ const arch=typeof jgArchiveCounts==="function"?jgArchiveCounts():{};
+ const archTxt=Object.entries(arch).map(([k,v])=>k+" principal "+v.main+" + arquivo "+v.archive).join(" · ");
+ const sampleOk=done.length>=100;
+ return `<details class="league" open><summary class="league-title"><span>Fase 9.4 — auditoria estatística avançada</span><span>${sampleOk?"amostra prospetiva ≥100":"⚠ amostra prospetiva insuficiente"}</span></summary>
+ <p class="note"><strong>Separação de estratos (nunca misturados):</strong><br>
+ (A) <strong>Prospetivo</strong> — registado antes do apito neste aparelho: simples ${h.length} registadas/${done.length} liquidadas decididas · múltiplas ${mults.length}/${mDone.length} · Fase 9 ${f9.length} jogos liquidados (${f9Rows.length} observações 1X2+Over/Under, não independentes entre si). Só este estrato pode provar valor futuro.<br>
+ (B) <strong>Retrospetivo</strong> — walk-forward offline do histórico ESPN em cache: ${wfGames?wfGames+" jogos, "+wfRows.length+" observações, Brier "+wfScore.brier.toFixed(3)+" / LogLoss "+wfScore.ll.toFixed(3):"sem cache carregado nesta sessão — sem dados (abre a Análise para carregar histórico)"}. Recomputado sobre o passado; não é prospetivo nem entra nas métricas acima.<br>
+ (C) <strong>Histórico de treino</strong> — resultados passados que alimentam o Poisson Fase 9; não é validação.
+ ${sampleOk?"":"<br>⚠ <strong>Amostra prospetiva insuficiente</strong> (&lt;100 simples liquidadas): nenhuma conclusão de rentabilidade nem de superioridade sobre o mercado; o painel mede, não recomenda."}</p>
+ ${f94GroupTable("Brier/Log Loss prospetivo — simples por mercado",byMarketS)}
+ ${f94GroupTable("Brier/Log Loss prospetivo — simples por liga",byLeagueS)}
+ ${f94GroupTable("Brier/Log Loss prospetivo — simples por período (mês do jogo)",byPeriodS)}
+ ${f94GroupTable("Brier/Log Loss prospetivo — independente Fase 9 por mercado",byMarketF9)}
+ ${f94GroupTable("Brier/Log Loss prospetivo — independente Fase 9 por competição",byLeagueF9)}
+ ${f94GroupTable("Brier/Log Loss prospetivo — independente Fase 9 por período",byPeriodF9)}
+ ${f94GroupTable("Brier/Log Loss prospetivo — múltiplas por categoria",f94GroupMetrics(mRows,r=>r.market))}
+ <p class="note"><strong>EV previsto vs EV observado estimado</strong> (observado = média amostral de y·odd−1 com IC95%; estimativa a partir da amostra, não o EV verdadeiro; stake plana €1 registada — stakeUnit em registos novos, convenção plana documentada nos antigos; estimadas fora):<br>
+ ${evLine("Simples",evS,roiS)}<br>${evLine("Múltiplas",evM,roiM)}<br>${evLine("Fase 9 independente",evF9,f94Roi(f9Rows))}<br>
+ Diferença pareada com IC a incluir zero = compatível com o EV previsto; IC todo positivo = EV previsto sobrestimado nesta amostra. ROI real só de liquidadas decididas com odd Betclic PT real e stake registada; void fora do denominador.</p>
+ <p class="note"><strong>Curvas de calibração</strong> (intervalos 0–35/35–50/50–65/65–80/80–100%):</p>
+ ${f94CurveSvg([{name:"Simples (prob. final)",color:"#b6f09c",points:f94CalibCurve(sRows)},
+   {name:"Fase 9 independente",color:"#7cc7ff",points:f94CalibCurve(f9Rows)},
+   {name:"Múltiplas (conjunta ajustada)",color:"#ffb86b",points:f94CalibCurve(mRows)}])}
+ <p class="note"><strong>Comparação com o mercado</strong> (implícita sem margem pelo overround real quando calculável; implícita com margem = 1/odd):<br>
+ ${cmpLine("Simples",cmpS)}<br>${cmpLine("Fase 9 independente",cmpF9)}</p>
+ <p class="note"><strong>Amostras insuficientes</strong> (n&lt;30 liquidadas — sem conclusão por grupo): ${insuff.length?insuff.slice(0,20).map(esc).join(" · "):"nenhuma nos grupos liquidados"}.</p>
+ <p class="note"><strong>Sobreajuste e degradação temporal</strong> (metades cronológicas do prospetivo; degradação ≠ prova de sobreajuste — pode ser mudança de regime, ligas ou variância):<br>
+ ${degLine("Simples",degS)}<br>${degLine("Fase 9 independente",degF9)}<br>
+ Contraste retrospetivo↔prospetivo: Brier walk-forward ${wfGames?wfScore.brier.toFixed(3)+" (B, observações recomputadas)":"sem dados"} vs prospetivo Fase 9 ${f9Rows.length?f94Score(f9Rows).brier.toFixed(3)+" (A, n="+f9Rows.length+")":"sem dados"} — amostras e mercados diferentes; um fosso grande e persistente com n prospetivo ≥100 seria sinal de sobreajuste a investigar, nunca ajuste automático.</p>
+ <p class="note"><strong>Preservação e rastreabilidade:</strong> hash inválido simples ${badH} · múltiplas ${badM} · Fase 9 ${badF9} · correções de liquidação registadas ${corrections} (evento anterior mantido) · versões de modelo nas simples: ${versions.length?versions.map(esc).join(" · "):"sem registos"} · arquivo local: ${esc(archTxt||"sem dados")} · backup v${BACKUP_VERSION} inclui arquivo+principal. Histórico nunca apagado nem reescrito; alterações ao motor exigem justificação + validação fora da amostra + aprovação.</p>
+ </details>`}
 function renderHistory(){
  const el=$("historyPanel");if(!el)return;renderBackupInfo();updateClosingOdds();const h=f93SettleSingles();const done=h.filter(x=>x.result===0||x.result===1);const voidN=h.filter(x=>x.result===-1).length;
  const catB=h.filter(x=>x.category==="B").length,catC=h.filter(x=>x.category==="C").length;
  const head=`<p class="note">Modelo: <strong>${esc(MODEL_VERSION)}</strong> · registadas <strong>${h.length}</strong> (A estatísticas: todas · B valor EV&gt;0 odd Betclic PT real: ${catB} · C sem valor: ${catC}) · liquidadas <strong>${done.length}</strong> · void ${voidN} · pendentes ${h.length-done.length-voidN}. Acerto ≠ rentabilidade.</p>`;
- if(!done.length){el.innerHTML=head+f93PanelHtml(h,done)+f92PanelHtml(h,done)+intelligenceHtml(h,done)+`<p>0 liquidadas — sem dados de desempenho ainda. Não invento ROI nem declaro rentabilidade.</p>`;return}
+ if(!done.length){el.innerHTML=head+f94PanelHtml(h,done)+f93PanelHtml(h,done)+f92PanelHtml(h,done)+intelligenceHtml(h,done)+`<p>0 liquidadas — sem dados de desempenho ainda. Não invento ROI nem declaro rentabilidade.</p>`;return}
  const wilson=(w,n)=>{if(!n)return"—";const z=1.96,ph=w/n,d=1+z*z/n,c=(ph+z*z/(2*n))/d,m=z*Math.sqrt(ph*(1-ph)/n+z*z/(4*n*n))/d;return pct(Math.max(0,c-m))+"–"+pct(Math.min(1,c+m))};
  const meanCI=v=>{if(v.length<2)return v.length?pct(v[0]):"sem dados";const mu=v.reduce((t,x)=>t+x,0)/v.length,sd=Math.sqrt(v.reduce((t,x)=>t+(x-mu)**2,0)/(v.length-1)),m=1.96*sd/Math.sqrt(v.length);return pct(mu)+" (IC95% "+pct(mu-m)+" a "+pct(mu+m)+", n="+v.length+")"};
  const hit=done.reduce((t,x)=>t+x.result,0)/done.length;
@@ -3344,7 +3545,7 @@ function renderHistory(){
  <p class="note">Acerto IC95% Wilson: ${wilson(done.reduce((t,x)=>t+x.result,0),done.length)} · ROI: ${meanCI(profits)} (só odd Betclic PT real) · CLV médio: ${clvVals.length?meanCI(clvVals):"sem dados de odd de fecho (capturada se abrires o site nos 30 min antes do apito)"}.</p>
  <p class="note">${vsTxt}</p>
  <p class="note">Por mercado: ${group(x=>x.market)}<br>Por liga: ${group(x=>x.league)}<br>Por mês: ${group(x=>String(x.kickoff).slice(0,7))}<br>Por categoria: ${group(x=>x.category?("Cat. "+x.category):"múltiplas (antigo)")}</p>
- <p class="note">${done.length<100?"⚠ Amostra pequena ("+done.length+" liquidadas): não declara rentabilidade nem altera o modelo.":""} Registo inclui falhadas; previsões nunca reescritas. Viés: só jogos analisados neste aparelho.</p>`+f93PanelHtml(h,done)+f92PanelHtml(h,done)+intelligenceHtml(h,done);
+ <p class="note">${done.length<100?"⚠ Amostra pequena ("+done.length+" liquidadas): não declara rentabilidade nem altera o modelo.":""} Registo inclui falhadas; previsões nunca reescritas. Viés: só jogos analisados neste aparelho.</p>`+f94PanelHtml(h,done)+f93PanelHtml(h,done)+f92PanelHtml(h,done)+intelligenceHtml(h,done);
  renderCalibration();
 }
 
