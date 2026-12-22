@@ -156,7 +156,7 @@ img,pre{max-width:100%}pre{overflow-x:auto}
 <body><div class="wrap">
 <header>
   <div class="brand"><div class="logo" aria-hidden="true">SA</div><div><div class="eyebrow">Sports Intelligence Platform</div><h1>SPORT ANALYST <span>AI</span></h1></div></div>
-  <p class="sub">Um botão. O protocolo MAXIMUM MULTIPLES V2.2 investiga todos os jogos futuros disponíveis para A/B/C e hoje/amanhã multi-mercado para D (MAXIMUM 100 — MULTI-MARKET) — só com fundamentação, sem forçar.</p>
+  <p class="sub">Um botão. O protocolo MAXIMUM MULTIPLES V2 + Expansão 9.4 investiga todos os jogos futuros disponíveis para A/B/C e hoje/amanhã multi-mercado para D (MAXIMUM 100 — MULTI-MARKET) — só com fundamentação, sem forçar.</p>
   <div class="badges"><span class="badge"><b>Dados</b> reais rotulados</span><span class="badge"><b>Análise</b> fundamentada</span><span class="badge"><b>Múltiplas</b> sem forçar</span><span class="badge"><b>Histórico</b> imutável</span></div>
 </header>
 
@@ -170,7 +170,7 @@ img,pre{max-width:100%}pre{overflow-x:auto}
 <main>
 <section id="tab-generator">
   <div class="card gen-hero">
-    <div class="eyebrow">MAXIMUM MULTIPLES V2.2 · MAXIMUM 100 MULTI-MARKET</div>
+    <div class="eyebrow">MAXIMUM MULTIPLES V2 · EXPANSÃO 9.4 · MAXIMUM 100 MULTI-MARKET</div>
     <h2>GERADOR DE MÚLTIPLAS</h2>
     <p class="note">Investiga todos os jogos futuros disponíveis, todas as ligas e modalidades suportadas — forma, estatísticas, casa/fora, lesões, titulares quando a fonte os confirma, calendário, motivação, notícias, confrontos diretos e mercados com odds reais. Sem filtros manuais.</p>
     <button class="primary" id="genBtn" type="button">GERAR MÚLTIPLAS</button>
@@ -3790,7 +3790,7 @@ $("analyseBtn").onclick=analyseSelected;
  if(vb)vb.onclick=()=>{const r=integrityReport();
   if(st)st.textContent="Integridade: "+r.total+" registos · hash inválido: "+r.bad+" · duplicados: "+r.dup+(r.bad||r.dup?" ⚠":" ✓ sem alterações detetadas")+".";};
 }
-// ===== GERADOR DE MÚLTIPLAS V2.2 (MAXIMUM MULTIPLES V2.2) =====
+// ===== GERADOR DE MÚLTIPLAS V2 + EXPANSÃO 9.4 =====
 // Qualidade antes da faixa: A não é "consistência máxima" por estar em
 // 3-5; risco vem de probabilidade conjunta ajustada, perna mais fraca,
 // mercados validados/experimentais e qualidade/histórico dos dados.
@@ -3807,15 +3807,17 @@ const V2_BANDS=[
  // só Betclic PT. C maior risco sem confundir odd alta com qualidade
  // (máx. 2 experimentais; outra casa só sozinha e identificada).
  // Nº de seleções flexível: quantidade que atinge a faixa com qualidade.
- {id:"A",min:3,max:5,maxInclusive:true,label:"faixa 3,00–5,00 · só mercados validados, maior probabilidade e menor incerteza",maxLegs:5,adjFloor:.15,rawFloor:.13,fragileMax:0,lowOddMax:1,marketMax:2,experimentalMax:0,betclicOnly:true,legPenalty:.10},
- {id:"B",min:5,max:10,maxInclusive:false,label:"faixa 5,00–<10,00 · risco adicional controlado, fundamentação estatística suficiente",maxLegs:6,adjFloor:.08,rawFloor:.06,fragileMax:1,lowOddMax:0,marketMax:2,experimentalMax:1,betclicOnly:true,legPenalty:.08},
- {id:"C",min:10,max:35,maxInclusive:true,label:"faixa ≥10,00 · maior risco fundamentado — odd alta não é qualidade",maxLegs:7,adjFloor:.03,rawFloor:.02,fragileMax:1,lowOddMax:0,marketMax:3,experimentalMax:2,betclicOnly:false,legPenalty:.06},
+ {id:"A",min:3,max:5,maxInclusive:true,label:"faixa 3,00–5,00 · só mercados validados, maior probabilidade e menor incerteza",minLegs:2,maxLegs:5,prefLegs:[2,4],leagueMax:2,adjFloor:.15,rawFloor:.13,fragileMax:0,lowOddMax:1,marketMax:2,experimentalMax:0,betclicOnly:true,legPenalty:.07},
+ {id:"B",min:5,max:10,maxInclusive:false,label:"faixa 5,00–<10,00 · risco adicional controlado, fundamentação estatística suficiente",minLegs:2,maxLegs:6,prefLegs:[3,5],leagueMax:3,hockeyMax:2,drawMax:2,adjFloor:.08,rawFloor:.06,fragileMax:1,lowOddMax:0,marketMax:3,experimentalMax:1,betclicOnly:true,legPenalty:.055},
+ {id:"C",min:10,max:35,maxInclusive:true,label:"faixa ≥10,00 · maior risco fundamentado — odd alta não é qualidade",minLegs:2,maxLegs:8,prefLegs:[4,8],leagueMax:3,hockeyMax:2,drawMax:2,adjFloor:.03,rawFloor:.02,fragileMax:2,lowOddMax:0,marketMax:4,experimentalMax:2,betclicOnly:false,legPenalty:.04},
  // D MAXIMUM100 permanente: odd total >=100, risco muito elevado,
  // nunca forçada — só constrói com fundamentação suficiente.
- {id:"D",min:100,max:900,maxInclusive:true,label:"MAXIMUM 100 — MULTI-MARKET · hoje/amanhã · alvo ≥100,00 · risco muito elevado",maxLegs:14,adjFloor:.00035,rawFloor:.00025,fragileMax:6,lowOddMax:8,marketMax:8,experimentalMax:7,betclicOnly:false,legPenalty:.025,allowSameGame:true,leagueMax:4,hockeyMax:3,drawMax:2}];
+ {id:"D",min:100,max:900,maxInclusive:true,label:"MAXIMUM 100 — MULTI-MARKET · hoje/amanhã · alvo ≥100,00 · risco muito elevado",minLegs:3,maxLegs:14,prefLegs:[6,14],adjFloor:.00035,rawFloor:.00025,fragileMax:6,lowOddMax:8,marketMax:8,experimentalMax:7,betclicOnly:false,legPenalty:.025,allowSameGame:false,leagueMax:4,hockeyMax:3,drawMax:2}];
 function v2MarketClass(s){
- if(!s||s.exploratory||!Number.isFinite(s.prob)||v2HistoryInfo(s).insufficient)return "sem dados suficientes";
- return marketValidationClass(s);
+ if(s&&s._v2cls)return s._v2cls;
+ const cls=(!s||s.exploratory||!Number.isFinite(s.prob)||v2HistoryInfo(s).insufficient)
+  ?"sem dados suficientes":marketValidationClass(s);
+ if(s)s._v2cls=cls;return cls;
 }
 function v2HistoryInfo(s){
  const h=s&&s.historySample;
@@ -3830,6 +3832,7 @@ function v2HistoryInfo(s){
   text:`histórico: casa ${h.homeRecent}/5 recentes${h.homeStanding!==null?" · "+h.homeStanding+" jogos na classificação":" · sem classificação"}; visitante ${h.awayRecent}/5 recentes${h.awayStanding!==null?" · "+h.awayStanding+" jogos na classificação":" · sem classificação"}${insufficient?" — ⚠ histórico insuficiente":limited?" — histórico limitado":""}`};
 }
 function v2DataQuality(s){
+ if(s&&s._v2quality)return s._v2quality;
  const reasons=[],hist=v2HistoryInfo(s),cls=v2MarketClass(s);
  if(!s||s.exploratory)reasons.push("competição exploratória/sem dados estatísticos");
  if(!s||s.confidence==="baixa")reasons.push("confiança baixa nos dados");
@@ -3838,7 +3841,7 @@ function v2DataQuality(s){
  else if(s.foundation<2&&!((s.contextScore||0)>=48&&(s.confidenceScore??0)>=50))reasons.push("fundamento insuficiente");
  if(hist.insufficient)reasons.push("histórico insuficiente");
  if(s&&(s.confidenceScore??100)<40)reasons.push("confiança estatística <40/100");
- if(reasons.length)return{level:"insuficiente",reasons,hist,cls};
+ if(reasons.length){const q={level:"insuficiente",reasons,hist,cls};if(s)s._v2quality=q;return q}
  const limited=[];
  if(hist.limited)limited.push("histórico limitado");
  if((s.confidenceScore??0)<65)limited.push("confiança estatística <65/100");
@@ -3847,7 +3850,7 @@ function v2DataQuality(s){
  if(s.foundation<2)limited.push("fundamento limitado (mercado experimental forte)");
  if(!isBetclicReal(s))limited.push("odd real fora da Betclic PT");
  if((s.alertScore||0)>0)limited.push("alertas presentes");
- return{level:limited.length?"limitada":"suficiente",reasons:limited,hist,cls};
+ const q={level:limited.length?"limitada":"suficiente",reasons:limited,hist,cls};s._v2quality=q;return q;
 }
 function v2SanityIssues(s,now){
  // Verificação V2.2: contradições, notícias desatualizadas, competição
@@ -4020,7 +4023,7 @@ function max100Pool(analysedList,now){
      .forEach(s=>{if(pool.filter(x=>shownOdd(x)>=lo&&shownOdd(x)<hi).length<quota)tryAdd(s)});
  });
  perMatch.sort((a,b)=>v2BandScore(b,V2_BANDS[3])-v2BandScore(a,V2_BANDS[3]))
-   .forEach(s=>{if(pool.length<150)tryAdd(s)});
+   .forEach(s=>{if(pool.length<190)tryAdd(s)});
  pool.sort((a,b)=>v2BandScore(b,V2_BANDS[3])-v2BandScore(a,V2_BANDS[3]));
  return{window:win,all,inWindow,eligible,pool,droppedOtherHouse,contradictions,
    games:new Set(pool.map(s=>s._v2fixture)).size,
@@ -4052,17 +4055,24 @@ function v2LegRisk(s){
 function v2BandOk(band,total){
  return Number.isFinite(total)&&total>=band.min&&(band.maxInclusive?total<=band.max:total<band.max);
 }
-function v2LegScore(s){
- // Qualidade/contexto/probabilidade/risco. Odds só entram via banda da
- // múltipla, nunca como mérito da seleção.
- const q=v2DataQuality(s);
- return s._v2score??((s.quality??s.score??0)+s.prob*1.2+(s.contextScore||0)*.008
-  +(s.confidenceScore??50)*.002-(s.alertScore||0)*.18
+function v2EvidenceScore(s){
+ // Expansão 9.4: mérito da seleção = evidência, não preço. Probabilidade
+ // alta (odd 1,20–1,30) e odd alta valem zero aqui; probabilidade entra
+ // só na conjunta/objetivo da múltipla e odd só na faixa. Qualidade do
+ // confronto: contexto/evidência, apoio direcional do mercado exato,
+ // fundamento, confiança nos dados, histórico, alertas e validação.
+ if(s._v2evScore!==undefined)return s._v2evScore;
+ const q=v2DataQuality(s),sup=Math.max(-.6,Math.min(.6,s.contextSupport||0));
+ return s._v2evScore=(s.foundation||0)*.55+(s.contextScore||0)*.016+sup*1.15
+  +(s.confidenceScore??50)*.006-(s.alertScore||0)*.22-(s.severeAlerts||0)*.5
+  -((s.flags||[]).length*.05)
   -(s.divergenceInfo&&s.divergenceInfo.cls==="divergência fundamentada"?.25:0)
-  +(q.cls==="validado"?.45:-.35) // validado > experimental, sem EV
-  +(q.level==="suficiente"?.30:q.level==="limitada"?-.20:-.80)
-  +(isBetclicReal(s)?.55:-.25)); // Betclic PT preferida; outra casa penalizada
+  +(q.cls==="validado"?.45:q.cls==="experimental"?-.35:-1.2)
+  +(q.level==="suficiente"?.35:q.level==="limitada"?-.20:-.90)
+  +(q.hist.insufficient?-.6:q.hist.limited?-.15:.10)
+  +(isBetclicReal(s)?.45:-.20); // Betclic PT preferida; outra casa penalizada
 }
+function v2LegScore(s){return v2EvidenceScore(s)}
 function v2LegEligible(s,now){
  if(!s||s.exploratory||s.isStat||s.isCorrectScore)return false;
  if(!v2Fresh(s,now))return false; // data/hora/estado verificados: começado/FT/live fora
@@ -4072,19 +4082,20 @@ function v2LegEligible(s,now){
  if(divergenceBlocked(s))return false;
  if(s.isDraw)return s.foundation>=2&&s.confidence!=="baixa"&&(s.contextScore||0)>=35&&(s.drawProb!==null&&s.drawProb>=.32&&s.prob>=.28);
  if(s.isHockey)return Boolean(s.nhlEligible&&s.foundation>=2&&s.confidence!=="baixa"&&(s.contextScore||0)>=45&&!(s.nhlFlags||[]).length&&s.prob<=.74);
+ const strongEvidence=(s.contextScore||0)>=58&&(s.confidenceScore??0)>=65;
  return Boolean(s.footballEligible&&s.foundation>=2&&s.confidence!=="baixa"
-  &&(s.contextScore||0)>=42&&(s.contextSupport||0)>=.12&&!(s.severeAlerts||0)
-  &&(s.alertScore||0)<=2&&s.prob>=.16&&s.prob<=.92);
+  &&(s.contextScore||0)>=42&&((s.contextSupport||0)>=.12||(strongEvidence&&(s.contextSupport||0)>=.06))
+  &&!(s.severeAlerts||0)&&(s.alertScore||0)<=2&&s.prob>=.14&&s.prob<=.92);
 }
 function v2BandScore(s,band){
- // A privilegia probabilidade individual alta, validado e baixa incerteza;
- // C aceita mais risco mas odd alta nunca soma mérito.
- let v=v2LegScore(s);
+ // A exige validado e baixa incerteza (probabilidade conjunta decide no
+ // objetivo); nenhuma banda soma mérito por odd baixa ou alta.
+ let v=v2EvidenceScore(s);
  const unc=1-((s.confidenceScore??50)/100);
- if(band.id==="A")v+=s.prob*1.1-unc*.8+(v2MarketClass(s)==="validado"?.5:-1.2);
- else if(band.id==="B")v+=s.prob*.6-unc*.45+(v2MarketClass(s)==="validado"?.3:-.55);
- else if(band.id==="C")v+=s.prob*.3-unc*.25+(v2MarketClass(s)==="validado"?.15:-.25);
- else v+=s.prob*.35-unc*.30+(v2MarketClass(s)==="validado"?.20:-.30); // D: qualidade manda, odd alta não soma mérito
+ if(band.id==="A")v+=-unc*.9+(v2MarketClass(s)==="validado"?.5:-1.4);
+ else if(band.id==="B")v+=-unc*.55+(v2MarketClass(s)==="validado"?.3:-.6);
+ else if(band.id==="C")v+=-unc*.30+(v2MarketClass(s)==="validado"?.15:-.3);
+ else v+=-unc*.35+(v2MarketClass(s)==="validado"?.20:-.35);
  return v;
 }
 function v2Pool(analysedList,now){
@@ -4109,17 +4120,21 @@ function v2Pool(analysedList,now){
  const byMatch={};eligible.forEach(s=>{(byMatch[s.matchId]||=[]).push(s)});
  const perMatch=Object.values(byMatch).flatMap(list=>{
   const sorted=[...list].sort((a,b)=>v2LegScore(b)-v2LegScore(a));
-  const keep=new Set(sorted.slice(0,6));
-  [1.15,1.4,1.8,2.4].forEach(lo=>{const c=sorted.find(s=>shownOdd(s)>=lo&&shownOdd(s)<lo+.45);if(c)keep.add(c)});
+  const keep=new Set(sorted.slice(0,8));
+  // Melhor de cada família de mercado e de cada faixa de odd do jogo:
+  // descoberta multi-mercado sem variantes equivalentes a encher.
+  const famBest={};sorted.forEach(s=>{const f=max100MarketFamily(s);if(!famBest[f])famBest[f]=s});
+  Object.values(famBest).forEach(s=>keep.add(s));
+  [1.15,1.35,1.65,2.1,3].forEach(lo=>{const c=sorted.find(s=>shownOdd(s)>=lo&&shownOdd(s)<lo+.55);if(c)keep.add(c)});
   const draw=sorted.find(s=>s.isDraw);if(draw)keep.add(draw);
-  return [...keep];
+  return [...keep].slice(0,14);
  });
  // Pool estratificado por faixa de odd (correção 2026-12-22): cortar só
  // pelo score enchia o pool de odds <1,15 (63/84 no ecrã do João), que
  // B/C nem aceitam — construtor ficava sem pernas para atingir as
  // bandas e gerava zero. Quotas por faixa + máx. 3 por jogo mantêm
  // qualidade dentro de cada faixa e jogos diferentes para A/B/C.
- const V2_BUCKETS=[[0,1.15,10],[1.15,1.35,30],[1.35,1.65,32],[1.65,2.1,26],[2.1,3,16],[3,Infinity,10]];
+ const V2_BUCKETS=[[0,1.15,8],[1.15,1.35,28],[1.35,1.65,38],[1.65,2.1,44],[2.1,3,40],[3,5,26],[5,Infinity,14]]; // quotas equilibradas: odds intermédias/superiores com lugar real
  const pool=[],inPool=new Set(),perMatchCount={};
  const tryAdd=s=>{if(inPool.has(s)||(perMatchCount[s.matchId]||0)>=3)return false;
   inPool.add(s);perMatchCount[s.matchId]=(perMatchCount[s.matchId]||0)+1;pool.push(s);return true};
@@ -4130,12 +4145,12 @@ function v2Pool(analysedList,now){
   const ranked=[...inBucket.filter(s=>v2MarketClass(s)==="validado"&&isBetclicReal(s)),
    ...inBucket.filter(s=>!(v2MarketClass(s)==="validado"&&isBetclicReal(s)))]
    .sort((a,b)=>v2LegScore(b)-v2LegScore(a));
-  ranked.slice(0,quota*2)
+  ranked.slice(0,quota*3)
    .forEach(s=>{if(pool.filter(x=>shownOdd(x)>=lo&&shownOdd(x)<hi).length<quota)tryAdd(s)});
  });
  // Preencher vagas de faixas curtas com as melhores restantes >=1,15.
  perMatch.filter(s=>shownOdd(s)>=1.15).sort((a,b)=>v2LegScore(b)-v2LegScore(a))
-  .forEach(s=>{if(pool.length<132)tryAdd(s)});
+  .forEach(s=>{if(pool.length<220)tryAdd(s)});
  pool.sort((a,b)=>v2LegScore(b)-v2LegScore(a));
  pool.forEach(s=>{s._v2pair=pairKey(s);s._v2teams=String(s.match).split(" x ");s._v2score=v2LegScore(s);
   s._v2teamKeys=s._v2teams.map(t=>[...canonicalTeamTokens(t)].sort().join(" "));
@@ -4182,7 +4197,12 @@ function v2Objective(band,legs,total,prob,adj){
  const nonBc=legs.filter(s=>!isBetclicReal(s)).length;
  const maxRisk=Math.max(...legs.map(v2LegRisk));
  const avgUnc=legs.reduce((a,s)=>a+(1-((s.confidenceScore??50)/100)),0)/legs.length;
- let obj=adj*2.4+avg*.06+weakest*.45-legs.length*(band.legPenalty||.06)
+ const leagues=new Set(legs.map(x=>x.league)).size,families=new Set(legs.map(max100MarketFamily)).size;
+ const sports=new Set(legs.map(max100Sport)).size;
+ const pref=band.prefLegs||[2,8];
+ const prefDev=legs.length<pref[0]?pref[0]-legs.length:legs.length>pref[1]?legs.length-pref[1]:0;
+ let obj=adj*2.4+avg*.07+weakest*.40-legs.length*(band.legPenalty||.05)-prefDev*(band.id==="C"?.42:band.id==="B"?.16:.08)
+  +(leagues/legs.length)*.16+(families/legs.length)*.10+(sports>1?.06:0)
   -exp*(band.id==="A"?.6:band.id==="B"?.35:.22)-limited*.14-nonBc*.25-maxRisk*.18-avgUnc*.20;
  if(band.id==="B")obj-=Math.abs(Math.log(total/7))*.05;
  if(band.id==="C")obj-=Math.max(0,Math.log(total/16))*.08; // odd alta não é mérito
@@ -4218,14 +4238,15 @@ function v2QualityAudit(band,legs,prob,adj){
  if(sources.length>1)reasons.push("odds de casas diferentes");
  const recommended=!reasons.length;
  return{exp,validated,limited,insufficient,weakest,sources,avgConf,risk,recommended,reasons,
-  status:recommended?"Recomendada V2.2":"Construída para análise — não recomendada ("+reasons.join("; ")+")"};
+  status:recommended?"Recomendada Expansão 9.4":"Construída para análise — não recomendada ("+reasons.join("; ")+")"};
 }
 function v2Candidates(pool,band,now){
  let cand=pool.filter(s=>(band.lowOddMax>0||shownOdd(s)>=LOW_ODD)
    &&(!band.betclicOnly||isBetclicReal(s))
    &&v2MarketClass(s)!=="sem dados suficientes")
   .sort((a,b)=>v2BandScore(b,band)-v2BandScore(a,band));
- if(band.id==="D")cand=cand.filter(s=>shownOdd(s)>=1.12&&s.prob>=.34).slice(0,110); // hoje/amanhã multi-mercado: qualidade primeiro
+ if(band.id!=="D")cand=cand.slice(0,150); // pool já estratificado; beam sobre as 150 melhores por evidência da banda
+ if(band.id==="D")cand=cand.filter(s=>shownOdd(s)>=1.12&&s.prob>=.34).slice(0,150); // hoje/amanhã multi-mercado: qualidade primeiro
  let states=[{legs:[],idx:-1,total:1,prob:1,scoreSum:0}];
  const found=new Map();let bestFallback=null;
  for(let depth=1;depth<=band.maxLegs;depth++){
@@ -4238,11 +4259,11 @@ function v2Candidates(pool,band,now){
     if(total>band.max||prob<band.rawFloor)continue;
     const legs=[...st.legs,s],scoreSum=st.scoreSum+v2BandScore(s,band);
     next.push({legs,idx:j,total,prob,scoreSum,
-     h:prob*1.6+(scoreSum/legs.length)*.05
+     h:Math.log(Math.max(prob,1e-9))*.55+(scoreSum/legs.length)*.10
       +Math.min(1,Math.log(total)/Math.log(band.min))*(band.id==="D"?.85:.25)-legs.length*.015});
     const joint=band.id==="D"?max100Joint(legs):null;
     const jointProb=joint?joint.prob:prob,adjProb=joint?joint.adj:comboAdjustment(legs,prob).adj;
-    if(band.id==="D"&&legs.length>=3&&total<band.min&&adjProb>=.002){
+    if(band.id==="D"&&legs.length>=(band.minLegs||3)&&total<band.min&&adjProb>=.002){
      // Melhor combinação fundamentada abaixo de 100: nunca encher com
      // seleções fracas só para atingir a odd; qualidade+alcance mandam.
      const fbObj=v2Objective(band,legs,total,jointProb,adjProb)+Math.log(total)*1.45;
@@ -4250,7 +4271,7 @@ function v2Candidates(pool,band,now){
       bestFallback={band,legs,total,prob:jointProb,adj:adjProb,objective:fbObj,
        signature:legs.map(x=>x.matchId+"|"+x.label).join("||"),achieved:false,corrPairs:joint.pairs};
     }
-    if(legs.length>=2&&v2BandOk(band,total)){
+    if(legs.length>=(band.minLegs||2)&&v2BandOk(band,total)){
      const adj=adjProb;
      if(adj>=band.adjFloor&&!v2UnnecessaryLegs(band,legs).length){
       const signature=legs.map(x=>x.matchId+"|"+x.label).join("||");
@@ -4272,20 +4293,33 @@ function v2Candidates(pool,band,now){
   for(const st of next){
    const k=Math.floor(Math.log(Math.max(1,st.total))/Math.log(1.22));
    byProgress[k]=(byProgress[k]||0)+1;
-   if(byProgress[k]<=(band.id==="D"?260:150))states.push(st);
-   if(states.length>=(band.id==="D"?1900:1050))break;
+   if(byProgress[k]<=(band.id==="D"?300:175))states.push(st);
+   if(states.length>=(band.id==="D"?2200:1250))break;
   }
  }
  const ranked=[...found.values()].sort((a,b)=>b.objective-a.objective);
  // Diversidade: sem isto os 40 melhores partilham os mesmos jogos e
  // A/B/C disjuntas nunca se montam havendo pool para isso.
  const diverse=[],rest=[];
+ // Primeira passagem sem nenhum jogo partilhado: A/B/C/D disjuntas têm
+ // combinações reais para escolher, não 60 variantes dos mesmos jogos.
  for(const c of ranked){
   const overlap=Math.max(0,...diverse.map(d=>c.legs.filter(s=>d.legs.some(u=>(u._v2pair||pairKey(u))===(s._v2pair||pairKey(s)))).length));
-  (overlap<=1?diverse:rest).push(c);
-  if(diverse.length>=40)break;
+  if(overlap===0)diverse.push(c);else rest.push(c);
+  if(diverse.length>=36)break;
  }
- const out=[...diverse,...rest].slice(0,40);
+ for(const c of ranked){if(diverse.length>=60)break;
+  if(diverse.includes(c))continue;
+  const overlap=Math.max(0,...diverse.map(d=>c.legs.filter(s=>d.legs.some(u=>(u._v2pair||pairKey(u))===(s._v2pair||pairKey(s)))).length));
+  if(overlap<=1)diverse.push(c);
+ }
+ const out=[...diverse,...rest].slice(0,60);
+ // Reserva: melhor combinação de cada nº de seleções entra sempre nos
+ // candidatos — contagem adaptativa não fica refém das primeiras encontradas.
+ for(let n=band.minLegs||2;n<=band.maxLegs;n++){
+  const bestN=ranked.find(c=>c.legs.length===n);
+  if(bestN&&!out.includes(bestN))out.push(bestN);
+ }
  if(band.id==="D"&&!out.length&&bestFallback)out.push(bestFallback);
  return out;
 }
@@ -4311,7 +4345,7 @@ async function v2Build(pool,now,dPool){
  const rec=(i,chosen)=>{
   if(i===byBand.length){consider(chosen);return}
   rec(i+1,chosen); // banda não forçada
-  for(const c of byBand[i].candidates.slice(0,25)){
+  for(const c of byBand[i].candidates.slice(0,30)){
    if(chosen.every(o=>v2Disjoint(o,c)))rec(i+1,[...chosen,c]);
   }
  };
@@ -4371,7 +4405,7 @@ function v2Render(results,meta){
    </details>`;
  };
  $("genResults").innerHTML=results.map(card).join("")
-  +`<p class="note">Auditoria final V2.2: datas/horários/estado verificados antes da geração e outra vez antes de apresentar · ${meta.analysed} jogos futuros analisados em ${meta.leagues} ligas/modalidades · ${meta.eligible} seleções fundamentadas com odd real · pool ${meta.pool} · jogos já começados excluídos · sem seleção/jogo/equipa repetidos entre A/B/C/D · uma casa por múltipla${meta.droppedOtherHouse?` · ${meta.droppedOtherHouse} seleções de outras casas removidas em jogos com Betclic PT`:""} · experimentais A=0/B≤1/C≤2/D≤7 identificados · A/B só Betclic PT, casa única identificada · pernas desnecessárias para a faixa rejeitadas · odds totais = produto exato das odds mostradas · gerado ${new Date(meta.at).toLocaleString("pt-PT")}.${meta.batches?` Análise em ${meta.batches} lote(s) consolidados, sem excluir jogos por limite de processamento.`:""}${meta.contradictionsDropped?` ${meta.contradictionsDropped} seleções contraditórias (mesmo jogo, competição/hora divergentes) removidas.`:""}${meta.noOdds?` ${meta.noOdds} jogos sem odds na fonte ficaram só em análise, sem probabilidade inventada.`:""}${meta.max100?`<br><strong>Auditoria MAXIMUM 100:</strong> janela ${esc(meta.max100.window.label)} · ${meta.max100.gamesWindow} jogos hoje/amanhã nas fontes analisadas (${meta.max100.startedOrInvalid} começados/adiados/cancelados/sem estado válido excluídos) · ${meta.max100.eligible.length} seleções multi-mercado elegíveis com odd real · pool D ${meta.max100.pool.length} em ${meta.max100.games} jogos · modalidades no pool: ${esc(meta.max100.sports.join(", "))} · mercados: ${esc(meta.max100.markets.join(" · "))} · cantos/cartões/remates/jogador fora sem validação específica/onzes fiáveis.${meta.otherSports?` Pesquisa adicional: ${meta.otherSports.feeds.map(f=>esc(f.label)+" "+f.future+" futuro(s) hoje/amanhã, "+f.withOdds+" com odds na fonte, "+f.used+" usados — "+esc(f.reason)).join(" · ")}.`:""}`:""}</p>`;
+  +`<p class="note">Auditoria final Expansão 9.4: datas/horários/estado verificados antes da geração e outra vez antes de apresentar · ${meta.analysed} jogos futuros analisados em ${meta.leagues} ligas/modalidades · ${meta.eligible} seleções fundamentadas com odd real · pool ${meta.pool} em ${meta.poolGames||"—"} jogos · combinações candidatas por banda A/B/C/D ${meta.candidates?[meta.candidates.A,meta.candidates.B,meta.candidates.C,meta.candidates.D].join("/"):"—"} · jogos já começados excluídos · sem seleção/jogo/equipa repetidos entre A/B/C/D · uma casa por múltipla${meta.droppedOtherHouse?` · ${meta.droppedOtherHouse} seleções de outras casas removidas em jogos com Betclic PT`:""} · experimentais A=0/B≤1/C≤2/D≤7 identificados · máx. 1 seleção por jogo em A/B/C/D · contagem adaptativa (A 2–4, B 3–5, C 4–8 preferidas, sem quotas) · score por evidência sem prémio a odds baixas/altas · A/B só Betclic PT, casa única identificada · pernas desnecessárias para a faixa rejeitadas · odds totais = produto exato das odds mostradas · gerado ${new Date(meta.at).toLocaleString("pt-PT")}.${meta.batches?` Análise em ${meta.batches} lote(s) consolidados, sem excluir jogos por limite de processamento.`:""}${meta.contradictionsDropped?` ${meta.contradictionsDropped} seleções contraditórias (mesmo jogo, competição/hora divergentes) removidas.`:""}${meta.noOdds?` ${meta.noOdds} jogos sem odds na fonte ficaram só em análise, sem probabilidade inventada.`:""}${meta.max100?`<br><strong>Auditoria MAXIMUM 100:</strong> janela ${esc(meta.max100.window.label)} · ${meta.max100.gamesWindow} jogos hoje/amanhã nas fontes analisadas (${meta.max100.startedOrInvalid} começados/adiados/cancelados/sem estado válido excluídos) · ${meta.max100.eligible.length} seleções multi-mercado elegíveis com odd real · pool D ${meta.max100.pool.length} em ${meta.max100.games} jogos · modalidades no pool: ${esc(meta.max100.sports.join(", "))} · mercados: ${esc(meta.max100.markets.join(" · "))} · cantos/cartões/remates/jogador fora sem validação específica/onzes fiáveis.${meta.otherSports?` Pesquisa adicional: ${meta.otherSports.feeds.map(f=>esc(f.label)+" "+f.future+" futuro(s) hoje/amanhã, "+f.withOdds+" com odds na fonte, "+f.used+" usados — "+esc(f.reason)).join(" · ")}.`:""}`:""}</p>`;
 }
 async function generateV2(){
  const btn=$("genBtn"),status=$("genStatus");
@@ -4405,7 +4439,7 @@ async function generateV2(){
   }
   const built=results.filter(r=>r.result);
   // Registo prospetivo imutável existente (Histórico/calibração/auditoria).
-  const recs=built.map(({band,result})=>({target:{name:band.id==="D"?"MAXIMUM100 D":"MAXIMUM V2.2 "+band.id},legs:result.legs,
+  const recs=built.map(({band,result})=>({target:{name:band.id==="D"?"MAXIMUM100 D":"MAXIMUM V2 Expansão 9.4 "+band.id},legs:result.legs,
    total:result.total,prob:result.prob,
    metrics:{adj:result.adj},
    corr:{maxCorr:result.corrPairs&&result.corrPairs.length?Math.max(...result.corrPairs.map(c=>Math.abs(c.rho))):0,
@@ -4424,7 +4458,7 @@ async function generateV2(){
   recordPredictions(recs.flatMap(r=>r.legs));f92RecordMultiples(recs);renderHistory();
   v2Render(results,{analysed:analysed.length,
    leagues:new Set(analysed.map(x=>x.match.leagueLabel)).size,
-   eligible:eligible.length,pool:pool.length,at:now,droppedOtherHouse,
+   eligible:eligible.length,pool:pool.length,poolGames:new Set(pool.map(s=>s._v2fixture||s.matchId)).size,candidates:Object.fromEntries(results.map(r=>[r.band.id,r.candidates])),at:now,droppedOtherHouse,
    batches:lastDiag?lastDiag.batches:1,contradictionsDropped:contradictionsDropped||0,noOdds:lastDiag?lastDiag.noFair.length:0,
    max100,otherSports});
   const dRes=results.find(r=>r.band.id==="D");
